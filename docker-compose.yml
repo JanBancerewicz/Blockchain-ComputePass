@@ -1,0 +1,44 @@
+name: computepass
+x-runtime: &runtime
+  image: computepass-local
+  init: true
+services:
+  chain:
+    build: .
+    <<: *runtime
+    working_dir: /workspace/packages/contracts
+    command: ["/workspace/node_modules/.bin/hardhat", "node", "--hostname", "0.0.0.0"]
+    ports:
+      - "127.0.0.1:${RPC_PORT:-8545}:8545"
+      - "127.0.0.1:${SECONDARY_PORT:-8546}:8545"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8545',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'eth_chainId',params:[]})}).then(r=>r.json()).then(j=>process.exit(j.result==='0x7a69'?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  initialize:
+    <<: *runtime
+    depends_on:
+      chain: { condition: service_healthy }
+    environment:
+      LOCAL_RPC_URL: http://chain:8545
+    command: ["sh", "-ec", "npm run deploy:local && npm run seed"]
+    volumes: [ "deployment:/workspace/apps/web/public" ]
+  web:
+    <<: *runtime
+    depends_on:
+      initialize: { condition: service_completed_successfully }
+    environment:
+      VITE_CHAIN_ID: "31337"
+      VITE_RPC_PRIMARY: "http://127.0.0.1:${RPC_PORT:-8545}"
+      VITE_RPC_SECONDARY: "http://127.0.0.1:${SECONDARY_PORT:-8546}"
+    command: ["npm", "run", "dev", "-w", "@computepass/web", "--", "--host", "0.0.0.0", "--port", "5173", "--strictPort"]
+    ports: ["127.0.0.1:${WEB_PORT:-5173}:5173"]
+    volumes: [ "deployment:/workspace/apps/web/public:ro" ]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/deployment.json').then(r=>r.json()).then(j=>process.exit(j.chainId===31337?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+volumes:
+  deployment:
