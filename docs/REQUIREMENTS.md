@@ -1,3 +1,7 @@
+# Academic requirements and acceptance scenarios
+
+ComputePass follows Path B on Ethereum Sepolia. Each test below inherits the grade of its section. The [validation matrix](VALIDATION.md) maps each requirement to implementation and evidence. The [demonstration guide](DEMO.md) gives the procedure.
+
 ### General academic requirements
 
 - Source code must be stored in a Git repository.
@@ -381,5 +385,5 @@ Do not treat an arbitrary number of confirmations as proof of protocol finality 
 
 A higher-level requirement does not compensate for a failed lower-level requirement.
 
-The target is unconditional coverage of every requirement and acceptance scenario, not merely a high percentage of passing tests.
+Grade 5.0 requires all fourteen scenarios to pass, including the public blockchain checks.
 
