@@ -1,0 +1,15 @@
+{
+  "name": "@computepass/client",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {"types":"./src/index.d.ts","default":"./src/index.js"},
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "verify": "node bin/verify.js",
+    "acceptance": "node bin/acceptance.js",
+    "authorize": "node bin/authorize.js",
+    "submit": "node bin/submit.js"
+  },
+  "dependencies": {"ethers":"^6.15.0"}
+}
