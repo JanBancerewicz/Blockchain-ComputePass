@@ -1,6 +1,6 @@
 // The participant runs this on their own device to demonstrate a contract rejection.
 import { readFile } from "node:fs/promises";
-import { Wallet } from "ethers";
+import { Transaction, Wallet } from "ethers";
 import { assertSigningAccount, registryInterface } from "../src/index.js";
 import { context, inputPath, print, run } from "./context.js";
 import { negativeCall } from "./rejections.js";
@@ -49,13 +49,16 @@ run(async () => {
       throw error;
   }
   // An explicit limit allows the negative test to reach block execution on Sepolia.
-  const tx = await wallet.sendTransaction({ ...call, gasLimit: 120000 });
+  const signed = await wallet.signTransaction(await wallet.populateTransaction({ ...call, gasLimit: 120000 }));
+  const hash = Transaction.from(signed).hash;
   let receipt;
   try {
-    receipt = await tx.wait();
+    const submitted = await provider.broadcastTransaction(signed);
+    receipt = await submitted.wait();
   } catch (error) {
-    receipt = error.receipt;
-    if (!receipt) throw error;
+    // Hardhat can mine a reverting transaction and report the revert at submission.
+    receipt = error.receipt || await provider.getTransactionReceipt(hash);
+    if (!receipt || receipt.hash !== hash) throw error;
   }
   if (receipt.status !== 0)
     throw new Error("The operation unexpectedly succeeded.");
@@ -67,7 +70,7 @@ run(async () => {
     reason: expected,
     uuid,
     signer: wallet.address,
-    hash: tx.hash,
+    hash,
     blockNumber: receipt.blockNumber,
     owner: after.owner,
     state: after.status,
