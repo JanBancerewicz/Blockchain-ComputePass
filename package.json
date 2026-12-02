@@ -27,7 +27,8 @@
     "seed": "npm run seed -w @computepass/contracts",
     "test:integration": "node scripts/local.mjs --acceptance",
     "test:acceptance": "npm run acceptance -w @computepass/client",
-    "verify:asset": "node packages/client/bin/verify.js"
+    "verify:asset": "node packages/client/bin/verify.js",
+    "check:sepolia": "node packages/client/bin/check-sepolia.js"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

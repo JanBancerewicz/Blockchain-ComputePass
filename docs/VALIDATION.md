@@ -8,7 +8,7 @@
 |---|---|---|
 | npm ci, compile, typecheck, lint, build | PASS | Clean install, successful Solidity compilation and ABI comparison, web type checks, ESLint and static production bundle |
 | Contract and deployment tests | PASS | 23 tests, including access control, nonexistent IDs, immutable redemption, stale versions, ABI parity and repeatable seeding |
-| Client and authorization tests | PASS | 10 tests, including a silent RPC timeout, failover, wrong network, development-account restrictions and separately signed competing transfers |
+| Client and authorization tests | PASS | 14 tests, including pre-deployment participant checks, cross-provider block and balance comparison, a contradictory finalized hash, a silent RPC timeout, failover, wrong network, development-account restrictions and separately signed competing transfers |
 | Frontend component tests | PASS | 5 tests covering capacity, filtering, sorting, status and redemption receipts |
 | Isolated local integration and acceptance | PASS | All 14 development scenarios completed on a fresh Hardhat chain. Individual results are recorded below |
 | Playwright, native | PASS | 4 scenarios passed with a managed native chain and Vite server |
@@ -44,7 +44,7 @@ The [local evidence file](evidence/local-acceptance.json) contains the UUIDs, ad
 | R13 | T13 | Prepared both signed candidates before dispatch. One receipt and one transfer event identified the sole winner | PASS | BLOCKED |
 | R14 | T14 | Both transports agreed on A5 and the common block hash after T13 using Hardhat's finalized tag | PASS | BLOCKED |
 
-Local PASS in the last four rows describes a development exercise. Public acceptance requires independently operated Sepolia providers and protocol finality. The deployment preflight stopped at missing SEPOLIA_RPC_URL. No public contract address, transaction hashes or finalized-block evidence can be reported. Grade 5.0 remains unverified.
+Local PASS in the last four rows describes a development exercise. Public acceptance requires independently operated Sepolia providers and protocol finality. The read-only preflight requires no issuer key. It independently confirmed Sepolia block 12255553 (hash `0x1e1439d0d3cee9e136b7a4ab2fed5d4df144436c8e6758f0a55f9c0da75db7c1`). Chromium also read chain ID 11155111 from both endpoints from the local console's origin. Participant addresses and a funded issuer were unavailable, so public participant balances, registry deployment and allocation-state evidence remain outstanding. Grade 5.0 remains unverified.
 
 ## Security review
 
