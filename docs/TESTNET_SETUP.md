@@ -4,6 +4,8 @@ Use chain ID **11155111**. Prepare one issuer and three independently controlled
 
 Obtain HTTPS JSON-RPC URLs from two independently operated providers that serve Sepolia, including historical contract reads, logs and the finalized block tag. Secret API tokens belong only on the issuer's or participant's machine. The browser needs two browser-safe endpoints, such as origin-restricted project URLs. Every VITE-prefixed value is visible to visitors.
 
+Two public endpoints answered the chain ID and finalized-block checks during verification. They were `https://ethereum-sepolia-rpc.publicnode.com` and `https://sepolia.gateway.tenderly.co`. Recheck availability, browser access and provider limits before presenting. The [validation report](VALIDATION.md) records the observed block.
+
 ## Deploy and open the console
 
 1. Run `npm ci`. Create a local root `.env` from `.env.example`. Set `SEPOLIA_RPC_URL` to the deployment endpoint and `SEPOLIA_DEPLOYER_KEY` to the issuer's test-wallet key. Limit access to the file with `chmod 600 .env`. Keep participant keys on their respective devices.

@@ -16,8 +16,12 @@
 | Docker startup | PASS | Chain and web health checks passed. The one-shot initializer exited 0 after deployment and seeding |
 | Presentation CLI rehearsal | PASS | A disposable encrypted wallet authorized single and competing transfers. Submitted unsigned, signed, duplicate and conflicting candidates. Independent comparison succeeded. A non-owner signed a reverted transaction with a mined rejection receipt |
 | Visual and responsive review | PASS | Opened the live console at 1440, 900 and 390 CSS pixels. Captured real screenshots, checked horizontal overflow and exercised mobile navigation. The README shows the seeded desktop registry |
-| Real MetaMask extension, user-controlled Sepolia sessions | BLOCKED | Injected-provider behavior was exercised with a browser test double. No independently funded participant wallets were supplied |
+| Real MetaMask extension on local Hardhat | PASS | Chromium loaded the official MetaMask 12.20.1 release in a disposable profile. The console rejected chain 1, connected on chain 31337 and reported a user-canceled signature. The secondary RPC still showed ACTIVE at version 1. After approval, both local transports returned REDEEMED at version 2 with the same owner. |
+| Sepolia RPC connectivity | PASS | PublicNode and Tenderly both returned chain ID 11155111 and finalized block 12253198 with hash `0xc603308a9567e49c0f62564117b43bd7e36ccbefa6c148758891176449c522de`. This was a network read without a deployed ComputePass contract. |
+| User-controlled Sepolia sessions | BLOCKED | Independently controlled funded test wallets and a public registry deployment are still required. |
 | GitHub-hosted CI run | NOT RUN | The workflow is committed for the next authorized push. Its build and test commands were run locally |
+
+The local MetaMask redemption used UUID `a90fa4d7-b209-4425-a7f1-1e36b98811ee`. The secondary RPC returned a successful receipt in block 15 for `0x36676596934781a0f6fd361badc930a846aead112aaf946dbad3cff4ca4f4ab3`. Its sender matched the preserved owner, `0x1F1eF27493eBCDaD7427536bB584c42257CF5BC5`.
 
 ## Requirement traceability
 
