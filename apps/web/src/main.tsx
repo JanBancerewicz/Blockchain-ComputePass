@@ -1,3 +1,4 @@
+import mark from "./mark.svg";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -6,10 +7,7 @@ import {
   BookOpen,
   Check,
   ChevronDown,
-  ChevronRight,
   CircleHelp,
-  Cpu,
-  Database,
   ExternalLink,
   History,
   Layers3,
@@ -18,30 +16,10 @@ import {
   Network,
   Plus,
   Radio,
-  Server,
-  Ticket,
   Wallet,
-  X,
 } from "lucide-react";
-import {
-  AssetRows,
-  Distribution,
-  Empty,
-  Inventory,
-  Summary,
-  number,
-  same,
-  selectAssets,
-  short,
-} from "./allocations";
-import {
-  About,
-  Activity,
-  Diagnostics,
-  Ledger,
-  Modal,
-  OverviewLinks,
-} from "./ledger";
+import { Empty, Inventory, Summary, number, same } from "./allocations";
+import { About, Activity, Diagnostics, Ledger, Modal } from "./ledger";
 import {
   Confirmation,
   Details,
@@ -68,7 +46,7 @@ const nav = [
 const intros: Record<string, [string, string]> = {
   overview: [
     "Workspace overview",
-    "Monitor GPU allocations, available capacity and on-chain activity.",
+    "Available compute rights across the registry.",
   ],
   allocations: [
     "My allocations",
@@ -106,7 +84,9 @@ function WalletDialog({ r, close }: { r: Registry; close: () => void }) {
               <code>{r.session.address}</code>
               <small>
                 {r.balance
-                  ? number(Number(r.balance)) + " test ETH"
+                  ? (Number(r.balance) > 0 && Number(r.balance) < 0.01
+                      ? "<0.01"
+                      : number(Number(r.balance))) + " test ETH"
                   : "Balance unavailable"}
               </small>
             </div>
@@ -230,63 +210,18 @@ function App() {
       >
         Skip to content
       </a>
-      {menu && (
-        <button
-          className="backdrop"
-          aria-label="Close navigation"
-          onClick={() => setMenu(false)}
-        />
-      )}
-      <aside className={menu ? "rail visible" : "rail"}>
-        <a className="brand" href="#overview">
-          <img src="/mark.svg" alt="" />
-          <span>ComputePass</span>
-        </a>
-        <button
-          className="mobile-close icon-btn"
-          aria-label="Close menu"
-          onClick={() => setMenu(false)}
-        >
-          <X />
-        </button>
-        <nav aria-label="Main navigation">
-          <p>Workspace</p>
-          {links(0, 3)}
-          <p>Registry</p>
-          {links(3, 5)}
-        </nav>
-        <div className="rail-bottom">
-          <nav aria-label="Project">{links(5, 6)}</nav>
-          <div className="rail-network">
-            <span className="node-glyph">
-              <Server size={18} />
+      <header className="mast">
+        <div className="mast-inner">
+          <a className="brand" href="#overview">
+            <img src={mark} alt="" />
+            <span>
+              <span>ComputePass</span>
+              <small className="mobile-network">{net}</small>
             </span>
-            <div>
-              <strong>{net}</strong>
-              <small>{c ? "Chain " + c.chainId : "Initializing"}</small>
-            </div>
-          </div>
-        </div>
-      </aside>
-      <div className="shell">
-        <header>
-          <div className="breadcrumb">
-            <button
-              className="mobile-menu icon-btn"
-              aria-label="Open navigation"
-              onClick={() => setMenu(true)}
-            >
-              <Menu />
-            </button>
-            <Cpu size={16} />
-            <span>Console</span>
-            <ChevronRight size={13} />
-            <strong>
-              {section === "allocation"
-                ? "Allocation"
-                : nav.find((n) => n.path === section)?.label || "Workspace"}
-            </strong>
-          </div>
+          </a>
+          <nav className="desk-nav" aria-label="Workspace">
+            {links(0, 6)}
+          </nav>
           <div className="toolbar">
             <a href="#network" className="network-chip">
               <i className={r.ready ? "dot" : "dot idle"} />
@@ -298,28 +233,48 @@ function App() {
               onClick={openWallet}
             >
               <Wallet size={16} />
-              <span>
-                {r.session
-                  ? r.session.name + " · " + short(r.session.address)
-                  : "Connect wallet"}
-              </span>
+              <span>{r.session ? r.session.name : "Connect wallet"}</span>
               <ChevronDown size={14} />
             </button>
+            <button
+              className="mobile-menu"
+              aria-label="Open navigation"
+              onClick={() => setMenu(true)}
+            >
+              <Menu size={19} />
+            </button>
           </div>
-        </header>
+        </div>
+      </header>
+      {menu && (
+        <Modal title="Workspace" close={() => setMenu(false)}>
+          <nav
+            className="mobile-nav"
+            aria-label="Workspace"
+            onClick={() => setMenu(false)}
+          >
+            {links(0, 6)}
+          </nav>
+          <div className="menu-network">
+            <i className="dot" />
+            {net}
+          </div>
+        </Modal>
+      )}
+      <div className="shell">
         <main id="workspace-main" tabIndex={-1}>
           <div className="heading">
             <div>
               <h1>{intro[0]}</h1>
-              <p>{intro[1]}</p>
+              <p>
+                {r.ready && section === "overview" && r.session
+                  ? "Compute rights held by " + r.session.name + "."
+                  : intro[1]}
+              </p>
             </div>
-            {section === "overview" && (
-              <a
-                className="heading-action"
-                href={canIssue ? "#issue" : "#allocations"}
-              >
-                {canIssue ? <Plus size={16} /> : <Layers3 size={16} />}{" "}
-                {canIssue ? "Issue allocation" : "My allocations"}
+            {r.ready && section === "overview" && canIssue && (
+              <a className="heading-action" href="#issue">
+                <Plus size={16} /> Issue allocation
               </a>
             )}
           </div>
@@ -338,99 +293,59 @@ function App() {
             </p>
           )}
           <TxNotice op={op} chainId={c?.chainId} />
-          {section === "overview" && (
+          {!r.ready && !r.error && section !== "about" && (
+            <div className="loading-state" role="status">
+              <Radio size={18} />
+              <span>Reading the allocation registry…</span>
+            </div>
+          )}
+          {r.ready && section === "overview" && (
             <div className="vstack">
               <Summary
                 assets={available}
                 registry={!r.session}
                 ready={r.ready}
               />
-              <div className="overview-grid">
-                <section className="panel">
-                  <div className="panel-head">
-                    <h2>
-                      <Ticket />{" "}
-                      {r.session ? "Your allocations" : "Registry allocations"}
-                    </h2>
-                    <span className="count">
-                      {r.ready ? available.length : "—"}
-                    </span>
-                  </div>
-                  {available.length ? (
-                    <AssetRows
-                      assets={selectAssets(
-                        available,
-                        "",
-                        "ALL",
-                        "recent",
-                      ).slice(0, 4)}
-                    />
-                  ) : (
-                    <Empty
-                      title={
-                        r.ready
-                          ? "No allocations yet"
-                          : r.error
-                            ? "Allocation data unavailable"
-                            : "Reading allocations…"
-                      }
-                    >
-                      {r.ready &&
-                        "New allocations appear here when issuance is confirmed."}
-                    </Empty>
-                  )}
-                  <div className="panel-foot">
-                    <a href={r.session ? "#allocations" : "#activity"}>
-                      {r.session
-                        ? "View my allocations"
-                        : "Explore registry activity"}
-                      <ArrowRight size={15} />
-                    </a>
-                  </div>
-                </section>
-                <section className="panel">
-                  <div className="panel-head">
-                    <h2>
-                      <Pulse />
-                      Recent activity
-                    </h2>
-                    <a href="#activity" aria-label="View all activity">
-                      <ArrowRight size={17} />
-                    </a>
-                  </div>
-                  <Ledger
-                    events={r.data.events}
-                    assets={r.data.assets}
-                    compact
-                    chainId={c?.chainId}
-                  />
-                </section>
-              </div>
-              <div className="overview-grid">
-                <Distribution assets={available} />
-                <section className="panel">
-                  <div className="panel-head">
-                    <h2>
-                      <Database />
-                      Workspace actions
-                    </h2>
-                  </div>
-                  <OverviewLinks canIssue={canIssue} />
-                </section>
-              </div>
+              {r.ready && (
+                <Inventory
+                  key={r.session?.address || "registry"}
+                  assets={available}
+                  connected={Boolean(r.session)}
+                  wallet={openWallet}
+                  registry={!r.session}
+                />
+              )}
+              <section className="panel">
+                <div className="panel-head">
+                  <h2>
+                    <Pulse />
+                    Recent activity
+                  </h2>
+                  <a href="#activity">
+                    All activity <ArrowRight size={15} />
+                  </a>
+                </div>
+                <Ledger
+                  events={r.data.events}
+                  assets={r.data.assets}
+                  compact
+                  chainId={c?.chainId}
+                />
+              </section>
             </div>
           )}
-          {section === "allocations" && (
+          {r.ready && section === "allocations" && (
             <Inventory
               assets={owned}
               connected={Boolean(r.session)}
               wallet={openWallet}
             />
           )}
-          {section === "issue" && (
+          {r.ready && section === "issue" && (
             <Issue r={r} open={op.open} wallet={openWallet} />
           )}
-          {section === "allocation" &&
+          {r.ready &&
+            section === "allocation" &&
             (asset ? (
               <Details asset={asset} r={r} open={op.open} />
             ) : (
@@ -444,7 +359,7 @@ function App() {
                 </Empty>
               </section>
             ))}
-          {section === "activity" && <Activity r={r} />}{" "}
+          {r.ready && section === "activity" && <Activity r={r} />}{" "}
           {section === "network" && <Diagnostics r={r} />}{" "}
           {section === "about" && <About />}
           <footer>

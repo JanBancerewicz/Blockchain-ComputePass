@@ -1,15 +1,12 @@
+import mark from "./mark.svg";
 import React, { useEffect, useRef, useState } from "react";
 import {
-  ArrowDownLeft,
   ArrowLeftRight,
-  ArrowUpRight,
   Check,
-  ChevronRight,
   CircleCheck,
   ExternalLink,
   Globe2,
   History,
-  Layers3,
   Network,
   Plus,
   Radio,
@@ -143,16 +140,19 @@ export function Ledger({
                 {names.get(e.uuid) || short(e.uuid)}
               </a>
               {!compact && (
-                <div className="event-proof">
-                  <span>Sender</span>
-                  <Hash value={e.from} kind="address" chainId={chainId} />
-                  <span>Recipient</span>
-                  <Hash value={e.to} kind="address" chainId={chainId} />
-                  <span>Transaction</span>
-                  <Hash value={e.hash} chainId={chainId} />
-                  <span>Log index</span>
-                  <code>{e.logIndex}</code>
-                </div>
+                <details className="proof">
+                  <summary>Transaction evidence</summary>
+                  <div className="event-proof">
+                    <span>Sender</span>
+                    <Hash value={e.from} kind="address" chainId={chainId} />
+                    <span>Recipient</span>
+                    <Hash value={e.to} kind="address" chainId={chainId} />
+                    <span>Transaction</span>
+                    <Hash value={e.hash} chainId={chainId} />
+                    <span>Log index</span>
+                    <code>{e.logIndex}</code>
+                  </div>
+                </details>
               )}
               <small>{date(e.timestamp)}</small>
             </div>
@@ -213,7 +213,7 @@ export function Diagnostics({ r }: { r: Registry }) {
     }
   }
   return (
-    <div className="vstack">
+    <div className="diagnostics">
       <section className="panel">
         <div className="panel-head">
           <h2>
@@ -336,7 +336,7 @@ export function Diagnostics({ r }: { r: Registry }) {
             </p>
           )}
           {result && (
-            <div className="verification">
+            <div className="verification" role="status">
               <h3>
                 <CircleCheck size={18} /> Sources agree
               </h3>
@@ -366,15 +366,38 @@ export function Diagnostics({ r }: { r: Registry }) {
 export function About() {
   return (
     <section className="panel about">
-      <span className="icon-tile">
-        <Layers3 />
-      </span>
+      <img className="about-mark" src={mark} alt="" />
       <h2>ComputePass</h2>
       <p>
         A decentralized registry of transferable, single-use GPU compute
         allocations. Ownership, transfers and redemptions are recorded on an
         Ethereum-compatible blockchain. Resource execution is simulated.
       </p>
+      <section className="demo-guide">
+        <h3>Demonstrate the registry</h3>
+        <ol>
+          <li>
+            Open Wallet and select Issuer on the local network to create an
+            allocation.
+          </li>
+          <li>
+            Switch to its owner to transfer it. Connect as the recipient to
+            redeem it.
+          </li>
+          <li>
+            Open Network to compare the recorded owner and status across both
+            endpoints.
+          </li>
+        </ol>
+        <details>
+          <summary>Acceptance and testnet commands</summary>
+          <p>
+            From the project directory, run the isolated local scenarios or
+            check Sepolia connectivity.
+          </p>
+          <pre>npm run test:integration{"\n"}npm run check:sepolia</pre>
+        </details>
+      </section>
       <h3>Project authors</h3>
       <ul>
         {[
@@ -394,21 +417,5 @@ export function About() {
         Project repository <ExternalLink size={15} />
       </a>
     </section>
-  );
-}
-export function OverviewLinks({ canIssue }: { canIssue: boolean }) {
-  return (
-    <div className="quick-links">
-      <a href="#allocations">
-        <ArrowDownLeft size={17} />
-        My allocations
-        <ChevronRight />
-      </a>
-      <a href={canIssue ? "#issue" : "#network"}>
-        {canIssue ? <Plus size={17} /> : <ShieldCheck size={17} />}{" "}
-        {canIssue ? "Issue allocation" : "Verify an allocation"}
-        <ArrowUpRight />
-      </a>
-    </div>
   );
 }

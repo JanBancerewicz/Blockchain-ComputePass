@@ -54,3 +54,10 @@ test("only consumed rights produce a simulated receipt with preserved ownership"
   assert.match(output, /Simulated execution receipt/);
   assert.match(output, new RegExp(pass.owner));
 });
+test("resource rows expose hardware, duration and pool under comparable column headings", async () => {
+  const { AssetRows } = await import("../src/allocations");
+  const html = renderToStaticMarkup(<AssetRows assets={[pass]} />);
+  for (const column of ["Allocation", "Hardware", "Pool", "Duration", "Status"])
+    assert.match(html, new RegExp("<th[^>]*>" + column + "</th>"));
+  assert.match(html, /1.5 h/);
+});
