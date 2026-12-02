@@ -1,13 +1,17 @@
 import {
   BrowserProvider,
   Contract,
-  FetchRequest,
   Interface,
-  JsonRpcProvider,
   formatEther,
   getAddress,
   toQuantity,
 } from "ethers";
+import {
+  checkEndpoint,
+  connectEndpoints,
+  finalizedSnapshot,
+  requireChain,
+} from "./network.js";
 import abi from "../../contracts/abi/ComputePass.json" with { type: "json" };
 
 import developmentAddresses from "./development-addresses.json" with { type: "json" };
@@ -87,16 +91,6 @@ function mapAsset(asset) {
     description: metadata.description,
   };
 }
-function requireChain(actual, expected) {
-  if (Number(actual) !== expected)
-    throw new Error(
-      "Network mismatch. Expected chain " +
-        expected +
-        ", received " +
-        Number(actual) +
-        ".",
-    );
-}
 export class RegistryClient {
   constructor({
     chainId,
@@ -115,24 +109,10 @@ export class RegistryClient {
     this.address = getAddress(address);
     this.deploymentBlock = deploymentBlock;
     this.localAccounts = new WeakMap();
-    this.endpoints = rpcUrls.map((url, i) => {
-      const request = new FetchRequest(url);
-      request.timeout = timeoutMs;
-      const provider = new JsonRpcProvider(request, chainId, {
-        staticNetwork: true,
-        batchMaxCount: 1,
-        cacheTimeout: -1,
-      });
-      return {
-        url,
-        label: ["Primary", "Secondary"][i] ?? "RPC " + (i + 1),
-        provider,
-      };
-    });
+    this.endpoints = connectEndpoints(rpcUrls, chainId, timeoutMs);
   }
   async check(endpoint) {
-    requireChain(await endpoint.provider.send("eth_chainId", []), this.chainId);
-    return endpoint.provider;
+    return checkEndpoint(endpoint, this.chainId);
   }
   async read(fn) {
     const errors = [];
@@ -264,45 +244,14 @@ export class RegistryClient {
   }
   async verify(uuid, minBlock = 0) {
     const id = encodeUuid(uuid);
-    if (
-      this.endpoints.length < 2 ||
-      new Set(this.endpoints.map((e) => new URL(e.url).href)).size !==
-        this.endpoints.length
-    )
-      throw new Error("Configure two distinct RPC endpoints for comparison.");
-    const sources = await Promise.all(this.endpoints.map((e) => this.check(e)));
-    const finalized = await Promise.all(
-      sources.map((p) => p.send("eth_getBlockByNumber", ["finalized", false])),
+    const { value: asset, ...proof } = await finalizedSnapshot(
+      this.endpoints,
+      this.chainId,
+      Math.max(minBlock, this.deploymentBlock),
+      async (provider, blockTag) =>
+        mapAsset(await this.contract(provider).getAsset(id, { blockTag })),
     );
-    if (finalized.some((b) => !b?.hash))
-      throw new Error("A source did not return a finalized block.");
-    const blockNumber = Math.min(...finalized.map((b) => Number(b.number)));
-    if (blockNumber < Math.max(this.deploymentBlock, minBlock))
-      throw new Error(
-        "The operation has not reached a common finalized block.",
-      );
-    const states = await Promise.all(
-      sources.map(async (provider) => {
-        const tag = toQuantity(blockNumber);
-        const block = await provider.send("eth_getBlockByNumber", [tag, false]);
-        if (!block?.hash || Number(block.number) !== blockNumber)
-          throw new Error("A source returned an invalid common block.");
-        const asset = mapAsset(
-          await this.contract(provider).getAsset(id, { blockTag: blockNumber }),
-        );
-        const after = await provider.send("eth_getBlockByNumber", [tag, false]);
-        if (after?.hash !== block.hash)
-          throw new Error("The common block changed during verification.");
-        return { asset, blockHash: block.hash };
-      }),
-    );
-    if (states.some((s) => JSON.stringify(s) !== JSON.stringify(states[0])))
-      throw new Error("RPC sources disagree at the common finalized block.");
-    return {
-      ...states[0],
-      blockNumber,
-      sources: this.endpoints.map((e) => e.label),
-    };
+    return { asset, ...proof };
   }
   async localWallet(index) {
     if (

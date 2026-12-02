@@ -127,3 +127,78 @@ test("a connected but silent primary times out before a secondary read", async (
   });
   assert.equal(await client.balance(address), "0.0");
 });
+
+const finalizedHash = "0x" + "11".repeat(32);
+function sepoliaRpc(t, height, overrides = {}) {
+  return endpoint(t, {
+    eth_chainId: "0xaa36a7",
+    eth_getBlockByNumber: ([tag]) => ({
+      number: tag === "finalized" ? height : tag,
+      hash: finalizedHash,
+    }),
+    eth_getBalance: "0x1",
+    ...overrides,
+  });
+}
+test("Sepolia preflight compares a common finalized height before deployment", async (t) => {
+  const { preflight } = await import("../bin/sepolia-readiness.js");
+  const a = await sepoliaRpc(t, "0x20"),
+    b = await sepoliaRpc(t, "0x21");
+  const addresses = [1, 2, 3, 4].map((n) => "0x" + String(n).padStart(40, "0"));
+  const result = await preflight([a.url, b.url], addresses);
+  assert.equal(result.blockNumber, 32);
+  assert.equal(result.blockHash, finalizedHash);
+  assert.deepEqual(
+    result.accounts.map((a) => a.balanceWei),
+    Array(4).fill("1"),
+  );
+  for (const rpc of [a, b])
+    assert.ok(
+      rpc.calls
+        .filter((c) => c.method === "eth_getBalance")
+        .every((c) => c.params[1] === "0x20"),
+    );
+});
+test("Sepolia preflight rejects missing sources, mismatched networks and block divergence", async (t) => {
+  const { preflight } = await import("../bin/sepolia-readiness.js");
+  const a = await sepoliaRpc(t, "0x20");
+  const other = await sepoliaRpc(t, "0x20", { eth_chainId: "0x1" });
+  const fork = await sepoliaRpc(t, "0x20", {
+    eth_getBlockByNumber: () => ({
+      number: "0x20",
+      hash: "0x" + "22".repeat(32),
+    }),
+  });
+  await assert.rejects(preflight([a.url]), /two distinct/i);
+  await assert.rejects(preflight([a.url, other.url]), /network mismatch/i);
+  await assert.rejects(preflight([a.url, fork.url]), /disagree/i);
+});
+test("participant checks reject partial, duplicate and development identities before using RPC", async () => {
+  const { preflight } = await import("../bin/sepolia-readiness.js");
+  const urls = ["http://localhost:1", "http://localhost:2"];
+  await assert.rejects(preflight(urls, [address]), /all four/);
+  await assert.rejects(
+    preflight(urls, Array(4).fill(address)),
+    /separate address/,
+  );
+  const local = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
+  await assert.rejects(
+    preflight(urls, [
+      local,
+      ...[1, 2, 3].map((n) => "0x" + String(n).padStart(40, "0")),
+    ]),
+    /development account/,
+  );
+});
+
+test("the common block must match a source's finalized hash at that height", async t => {
+  const { preflight } = await import("../bin/sepolia-readiness.js");
+  const a = await sepoliaRpc(t, "0x20", {
+    eth_getBlockByNumber: ([tag]) => ({
+      number: "0x20",
+      hash: tag === "finalized" ? "0x" + "33".repeat(32) : finalizedHash,
+    }),
+  });
+  const b = await sepoliaRpc(t, "0x20");
+  await assert.rejects(preflight([a.url, b.url]), /finalized hash/i);
+});

@@ -45,6 +45,7 @@ One command starts a loopback Hardhat node, deploys and seeds its registry, open
 | `npm run dev:web` | Start only Vite for an existing deployment |
 | `npm run compile` | Compile Solidity and export its ABI |
 | `npm run deploy:local` / `npm run seed` | Initialize a running Hardhat chain and prepare the sample inventory |
+| `npm run check:sepolia` | Check two Sepolia RPCs before deployment. Optionally compare balances of all four participants by public address |
 | `npm run deploy:sepolia` | Deploy using the private, local issuer configuration |
 | `npm run typecheck` / `npm run lint` | Check TypeScript and lint the source |
 | `npm test` | Run contract, client and console suites |

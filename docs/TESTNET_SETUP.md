@@ -6,6 +6,18 @@ Obtain HTTPS JSON-RPC URLs from two independently operated providers that serve 
 
 Two public endpoints answered the chain ID and finalized-block checks during verification. They were `https://ethereum-sepolia-rpc.publicnode.com` and `https://sepolia.gateway.tenderly.co`. Recheck availability, browser access and provider limits before presenting. The [validation report](VALIDATION.md) records the observed block.
 
+## Check the network before deploying
+
+From the repository root, run `npm ci` and `npm run check:sepolia`. The command runs without a manifest, wallet or private key. By default it checks the two public endpoints above. To check your own providers, export both `RPC_PRIMARY` and `RPC_SECONDARY` in the same shell. The command checks the chain ID and compares the block hash at the lower of the two finalized heights.
+
+Once all four participants have public addresses, check their balances on both providers at that same height:
+
+```sh
+npm run check:sepolia -- "$ISSUER" "$ALICE" "$BOB" "$CHARLIE"
+```
+
+The check exits with an error for a zero balance, duplicate participant, standard Hardhat account or disagreement between providers. A positive balance confirms receipt of test ETH. Review gas estimates before deploying and before the multi-transaction demonstration.
+
 ## Deploy and open the console
 
 1. Run `npm ci`. Create a local root `.env` from `.env.example`. Set `SEPOLIA_RPC_URL` to the deployment endpoint and `SEPOLIA_DEPLOYER_KEY` to the issuer's test-wallet key. Limit access to the file with `chmod 600 .env`. Keep participant keys on their respective devices.
