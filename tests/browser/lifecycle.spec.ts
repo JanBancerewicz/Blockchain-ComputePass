@@ -54,7 +54,18 @@ test("issuer, Alice and Bob complete one on-chain allocation lifecycle", async (
     page.getByText("Redeemed", { exact: true }).first(),
   ).toBeVisible();
   await navigate(page, "Activity");
-  await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+  const allocationLink = page.getByRole("link", { name, exact: true });
+  const events = page.getByRole("listitem").filter({ has: allocationLink });
+  const operations = ["Redeemed", "Transferred", "Issued"];
+  await expect(events).toHaveCount(operations.length);
+  for (const [index, operation] of operations.entries()) {
+    const event = events.nth(index);
+    await expect(event.getByText(operation, { exact: true })).toBeVisible();
+    await expect(event.getByRole("link", { name, exact: true })).toHaveAttribute(
+      "href",
+      "#allocation/" + uuid,
+    );
+  }
   await navigate(page, "Network");
   await expect(
     page.getByRole("heading", { name: "Network & verification" }),
