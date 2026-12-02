@@ -7,9 +7,9 @@ import {
   CircleCheck,
   Cpu,
   History,
+  Clock,
   Info,
   Plus,
-  Shield,
   TicketCheck,
   Wallet,
 } from "lucide-react";
@@ -27,7 +27,7 @@ import {
   same,
 } from "./allocations";
 import { Hash, Ledger, Modal } from "./ledger";
-import { netName, type Registry } from "./registry";
+import { netName, roles, type Registry } from "./registry";
 
 type Draft =
   | { kind: "issue"; uuid: string; recipient: string; metadata: Metadata }
@@ -40,6 +40,78 @@ export function validAddress(value: string) {
     return false;
   }
 }
+function RecipientField({
+  r,
+  value,
+  change,
+  disabled = false,
+}: {
+  r: Registry;
+  value: string;
+  change: (address: string) => void;
+  disabled?: boolean;
+}) {
+  const [accounts, setAccounts] = useState<{ name: string; address: string }[]>(
+    [],
+  );
+  const connection = r.connection;
+  useEffect(() => {
+    let current = true;
+    if (connection?.chainId === 31337) {
+      Promise.all(
+        roles
+          .slice(1)
+          .map(async (name, i) => ({
+            name,
+            address: await (
+              await connection.client.localWallet(i + 1)
+            ).getAddress(),
+          })),
+      )
+        .then((list) => {
+          if (current) setAccounts(list);
+        })
+        .catch(() => {
+          if (current) setAccounts([]);
+        });
+    }
+    return () => {
+      current = false;
+    };
+  }, [connection]);
+  return (
+    <div>
+      <label>
+        Recipient wallet
+        <input
+          className="mono"
+          name="recipient"
+          required
+          placeholder="0x…"
+          value={value}
+          disabled={disabled}
+          onChange={(event) => change(event.target.value)}
+        />
+      </label>
+      {connection?.chainId === 31337 && accounts.length > 0 && (
+        <div className="local-recipients">
+          <span>Local accounts</span>
+          {accounts.map((account) => (
+            <button
+              type="button"
+              key={account.address}
+              disabled={disabled}
+              aria-label={"Use " + account.name}
+              onClick={() => change(account.address)}
+            >
+              {account.name}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 export function Issue({
   r,
   open,
@@ -50,6 +122,22 @@ export function Issue({
   wallet: () => void;
 }) {
   const [error, fail] = useState("");
+  const [recipient, setRecipient] = useState("");
+  const [preview, setPreview] = useState({
+    gpu: "NVIDIA A100",
+    count: 1,
+    minutes: 60,
+    cluster: "",
+  });
+  function updatePreview(event: React.FormEvent<HTMLFormElement>) {
+    const data = new FormData(event.currentTarget);
+    setPreview({
+      gpu: String(data.get("gpuModel") || ""),
+      count: Number(data.get("gpuCount")),
+      minutes: Number(data.get("durationMinutes")),
+      cluster: String(data.get("cluster") || ""),
+    });
+  }
   if (!r.ready || !same(r.session?.address, r.data.issuer))
     return (
       <section className="panel">
@@ -96,94 +184,132 @@ export function Issue({
     });
   }
   return (
-    <form className="panel" onSubmit={review}>
-      <div className="panel-head">
-        <h2>
-          <Cpu />
-          Allocation specification
-        </h2>
-      </div>
-      <div className="form-body">
-        <label>
-          Allocation name
-          <input
-            name="name"
-            required
-            maxLength={96}
-            placeholder="e.g. Model training window"
-          />
-        </label>
-        <label>
-          Recipient wallet
-          <input className="mono" name="recipient" required placeholder="0x…" />
-        </label>
-        <div className="form-grid">
-          <label>
-            GPU model
-            <input
-              name="gpuModel"
-              required
-              defaultValue="NVIDIA A100"
-              maxLength={64}
-              list="gpu-models"
-            />
-            <datalist id="gpu-models">
-              {["NVIDIA A100", "NVIDIA H100", "NVIDIA L40S"].map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </datalist>
-          </label>
-          <label>
-            GPU count
-            <input
-              type="number"
-              step="1"
-              min="1"
-              max="65535"
-              name="gpuCount"
-              required
-              defaultValue={1}
-            />
-          </label>
-          <label>
-            Duration (minutes)
-            <input
-              type="number"
-              step="1"
-              min="1"
-              max="4294967295"
-              name="durationMinutes"
-              required
-              defaultValue={60}
-            />
-          </label>
-          <label>
-            Cluster
-            <input
-              name="cluster"
-              required
-              maxLength={96}
-              placeholder="Resource pool name"
-            />
-          </label>
+    <div className="issuance">
+      <form
+        className="panel issue-form"
+        onSubmit={review}
+        onChange={updatePreview}
+      >
+        <div className="panel-head">
+          <h2>
+            <Cpu />
+            Allocation specification
+          </h2>
         </div>
-        <label>
-          Description (optional)
-          <textarea name="description" rows={3} maxLength={512} />
-        </label>
-        {error && (
-          <p className="alert" role="alert">
-            {error}
-          </p>
-        )}
-        <div>
-          <button className="primary" type="submit">
-            <Plus size={16} />
-            Issue allocation
-          </button>
+        <div className="form-body">
+          <fieldset>
+            <legend>Allocation and owner</legend>
+            <label>
+              Allocation name
+              <input
+                name="name"
+                required
+                maxLength={96}
+                placeholder="e.g. Model training window"
+              />
+            </label>
+            <RecipientField r={r} value={recipient} change={setRecipient} />
+          </fieldset>
+          <fieldset>
+            <legend>Compute resources</legend>
+            <div className="form-grid">
+              <label>
+                GPU model
+                <input
+                  name="gpuModel"
+                  required
+                  defaultValue="NVIDIA A100"
+                  maxLength={64}
+                  list="gpu-models"
+                />
+                <datalist id="gpu-models">
+                  {["NVIDIA A100", "NVIDIA H100", "NVIDIA L40S"].map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </datalist>
+              </label>
+              <label>
+                GPU count
+                <input
+                  type="number"
+                  step="1"
+                  min="1"
+                  max="65535"
+                  name="gpuCount"
+                  required
+                  defaultValue={1}
+                />
+              </label>
+              <label>
+                Duration (minutes)
+                <input
+                  type="number"
+                  step="1"
+                  min="1"
+                  max="4294967295"
+                  name="durationMinutes"
+                  required
+                  defaultValue={60}
+                />
+              </label>
+              <label>
+                Cluster
+                <input
+                  name="cluster"
+                  required
+                  maxLength={96}
+                  placeholder="Resource pool name"
+                />
+              </label>
+            </div>
+            <label>
+              Description (optional)
+              <textarea name="description" rows={3} maxLength={512} />
+            </label>
+          </fieldset>
+          {error && (
+            <p className="alert" role="alert">
+              {error}
+            </p>
+          )}
+          <div>
+            <button className="primary" type="submit">
+              <Plus size={16} />
+              Issue allocation
+            </button>
+          </div>
         </div>
-      </div>
-    </form>
+      </form>
+      <section className="preview" aria-label="Allocation preview">
+        <h2>Allocation preview</h2>
+        <p className="preview-value">
+          {preview.count > 0 && preview.minutes > 0
+            ? number((preview.count * preview.minutes) / 60)
+            : "—"}{" "}
+          <span>GPU-hours</span>
+        </p>
+        <DataList
+          rows={[
+            [
+              "Hardware",
+              preview.gpu && preview.count > 0
+                ? preview.count + " × " + preview.gpu
+                : "—",
+            ],
+            [
+              "Duration",
+              preview.minutes > 0 ? preview.minutes + " minutes" : "—",
+            ],
+            ["Pool", preview.cluster || "—"],
+            ["Recipient", <code>{recipient || "Choose a wallet"}</code>],
+            ["Network", netName(r.connection!.chainId)],
+          ]}
+        />
+        <p className="preview-note">
+          Review these details before authorizing issuance in your wallet.
+        </p>
+      </section>
+    </div>
   );
 }
 export function Details({
@@ -198,7 +324,7 @@ export function Details({
   const owner = same(r.session?.address, a.owner),
     permitted = owner && a.status === "ACTIVE" && r.ready;
   return (
-    <div className="vstack">
+    <div className="detail-layout">
       <a href="#allocations" className="text-link">
         <ChevronLeft size={15} />
         My allocations
@@ -211,6 +337,22 @@ export function Details({
           </h2>
           <Status status={a.status} />
         </div>
+        <div className="resource-spec">
+          <div>
+            <small>Accelerator</small>
+            <strong>
+              {a.gpuCount} × {a.gpuModel}
+            </strong>
+          </div>
+          <div>
+            <small>Duration</small>
+            <strong>{number(a.durationMinutes / 60)} h</strong>
+          </div>
+          <div>
+            <small>Compute capacity</small>
+            <strong>{number(hours(a))} GPU-hours</strong>
+          </div>
+        </div>
         <DataList
           rows={[
             ["Unique identifier", <code>{a.uuid}</code>],
@@ -222,10 +364,6 @@ export function Details({
                 chainId={r.connection?.chainId}
               />,
             ],
-            ["GPU model", a.gpuModel],
-            ["GPU count", a.gpuCount],
-            ["Duration", a.durationMinutes + " minutes"],
-            ["Compute capacity", number(hours(a)) + " GPU-hours"],
             ["Cluster", a.cluster],
             ["Created", date(a.createdAt)],
             ["State version", a.version],
@@ -452,11 +590,8 @@ export function Confirmation({
         }}
       >
         <div className="dialog-body">
-          <span className="dialog-symbol">
-            <Shield />
-          </span>
           <h3>{name}</h3>
-          <p>
+          <p className={d.kind === "redeem" ? "irreversible" : undefined}>
             {d.kind === "redeem"
               ? "Redemption is irreversible. It closes the allocation permanently and preserves its recorded owner."
               : d.kind === "transfer"
@@ -487,16 +622,12 @@ export function Confirmation({
             ]}
           />
           {d.kind === "transfer" && (
-            <label>
-              Recipient wallet
-              <input
-                className="mono"
-                value={recipient}
-                onChange={(e) => to(e.target.value)}
-                required
-                placeholder="0x…"
-              />
-            </label>
+            <RecipientField
+              r={r}
+              value={recipient}
+              change={to}
+              disabled={op.busy}
+            />
           )}
           {op.error && (
             <p role="alert" className="alert">
@@ -529,10 +660,20 @@ export function TxNotice({
   chainId?: number;
 }) {
   const tx = op.tracked;
+  const notice = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (tx?.status === "pending") notice.current?.scrollIntoView({block:"nearest"});
+  }, [tx?.hash, tx?.status]);
   if (!tx) return null;
   return (
-    <div className="tx-notice" role="status">
-      {tx.status === "failed" ? <Info size={18} /> : <CircleCheck size={18} />}
+    <div ref={notice} className={"tx-notice " + tx.status} role="status">
+      {tx.status === "failed" ? (
+        <Info size={18} />
+      ) : tx.status === "pending" ? (
+        <Clock size={18} />
+      ) : (
+        <CircleCheck size={18} />
+      )}
       <div>
         <strong>Transaction {tx.status}</strong>
         <small>

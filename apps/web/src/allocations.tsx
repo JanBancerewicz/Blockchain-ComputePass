@@ -1,12 +1,5 @@
 import React from "react";
-import {
-  ArrowUpRight,
-  CheckCheck,
-  CircleCheck,
-  Cpu,
-  Layers3,
-  Search,
-} from "lucide-react";
+import { ArrowUpRight, CheckCheck, Layers3, Search } from "lucide-react";
 import { useState } from "react";
 import type { Asset } from "@computepass/client";
 
@@ -98,50 +91,69 @@ export function Empty({
 }
 export function AssetRows({ assets }: { assets: Asset[] }) {
   return (
-    <div className="asset-list">
-      {assets.map((a) => (
-        <a key={a.uuid} className="asset-row" href={"#allocation/" + a.uuid}>
-          <span className="icon-tile">
-            <Cpu size={21} />
-          </span>
-          <span className="asset-name">
-            <strong>{a.name}</strong>
-            <small>
-              {a.gpuCount} × {a.gpuModel} · {a.cluster}
-            </small>
-            <code>{short(a.uuid)}</code>
-          </span>
-          <span className="duration">
-            {number(a.durationMinutes / 60)} h<small>duration</small>
-          </span>
-          <Status status={a.status} />
-          <ArrowUpRight size={16} />
-        </a>
-      ))}
-    </div>
+    <table className="resource-table">
+      <thead>
+        <tr>
+          {["Allocation", "Hardware", "Pool", "Duration", "Status"].map(
+            (label) => (
+              <th key={label} scope="col">
+                {label}
+              </th>
+            ),
+          )}
+        </tr>
+      </thead>
+      <tbody>
+        {assets.map((a) => (
+          <tr key={a.uuid}>
+            <td className="resource-name">
+              <a href={"#allocation/" + a.uuid}>
+                <strong>{a.name}</strong>
+                <ArrowUpRight size={14} />
+              </a>
+              <code title={a.uuid}>{short(a.uuid)}</code>
+            </td>
+            <td className="machine">
+              <span>
+                {a.gpuCount} × {a.gpuModel}
+              </span>
+            </td>
+            <td className="pool">{a.cluster}</td>
+            <td className="duration">{number(a.durationMinutes / 60)} h</td>
+            <td className="state">
+              <Status status={a.status} />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
+
 export function Inventory({
   assets,
   connected,
   wallet,
+  registry = false,
 }: {
   assets: Asset[];
   connected: boolean;
   wallet: () => void;
+  registry?: boolean;
 }) {
   const [query, search] = useState(""),
     [status, filter] = useState("ALL"),
     [sort, order] = useState("recent");
   const results = selectAssets(assets, query, status, sort);
   return (
-    <section className="panel">
+    <section className="panel inventory">
       <div className="panel-head">
-        <h2>
-          <Layers3 />
-          Owned allocations
-        </h2>
-        <span className="count">{assets.length}</span>
+        <h2>{registry ? "Allocation register" : "Owned allocations"}</h2>
+        <span className="count">
+          {results.length === assets.length
+            ? assets.length
+            : results.length + " of " + assets.length}
+        </span>
       </div>
       <div className="filters">
         <label className="search">
@@ -177,58 +189,29 @@ export function Inventory({
       ) : (
         <Empty
           title={
-            connected
+            assets.length
               ? "No matching allocations"
-              : "Connect a wallet to see your allocations"
+              : connected || registry
+                ? "No allocations yet"
+                : "Connect a wallet to see your allocations"
           }
         >
-          {connected ? (
-            "Allocations issued or transferred to this wallet appear here."
+          {assets.length ? (
+            <button
+              onClick={() => {
+                search("");
+                filter("ALL");
+              }}
+            >
+              Clear filters
+            </button>
+          ) : connected || registry ? (
+            "New allocations appear here after confirmation."
           ) : (
             <button onClick={wallet}>Choose wallet</button>
           )}
         </Empty>
       )}
-    </section>
-  );
-}
-export function Distribution({ assets }: { assets: Asset[] }) {
-  const groups = new Map<string, number>();
-  for (const asset of assets.filter((a) => a.status === "ACTIVE"))
-    groups.set(
-      asset.gpuModel,
-      (groups.get(asset.gpuModel) ?? 0) + hours(asset),
-    );
-  const sum = [...groups.values()].reduce((s, n) => s + n, 0);
-  return (
-    <section className="panel">
-      <div className="panel-head">
-        <h2>
-          <Cpu />
-          GPU distribution
-        </h2>
-      </div>
-      <div className="distribution">
-        {groups.size ? (
-          [...groups]
-            .sort((a, b) => b[1] - a[1])
-            .map(([model, capacity]) => (
-              <div key={model}>
-                <div className="split">
-                  <strong>{model}</strong>
-                  <span>{number(capacity)} GPU-h</span>
-                </div>
-                <div className="bar">
-                  <i style={{ width: (capacity / sum) * 100 + "%" }} />
-                </div>
-              </div>
-            ))
-        ) : (
-          <Empty title="No active GPU capacity">
-            GPU models appear as allocations become active.
-          </Empty>
-        )}
-      </div>
     </section>
   );
 }
@@ -254,36 +237,52 @@ export function Summary({
   ready: boolean;
 }) {
   const t = totals(assets);
+  const capacity = new Map<string, number>();
+  for (const asset of assets)
+    if (asset.status === "ACTIVE")
+      capacity.set(
+        asset.gpuModel,
+        (capacity.get(asset.gpuModel) ?? 0) + hours(asset),
+      );
+  const models = [...capacity].sort((a, b) => b[1] - a[1]);
   return (
-    <section className="capacity">
-      <div className="capacity-content">
-        <div className="capacity-label">
-          <Cpu size={19} />
-          {registry ? "Registry compute capacity" : "Your compute capacity"}
-        </div>
-        <div className="big-number">
+    <section className="capacity" aria-label="Compute capacity">
+      <div className="capacity-total">
+        <h2>{registry ? "Registry capacity" : "Your capacity"}</h2>
+        <p className="measure">
           {ready ? number(t.hours) : "—"} <span>GPU-hours</span>
-        </div>
-        <div className="capacity-stats">
+        </p>
+        <div className="capacity-states">
           <span>
             <i className="dot" /> {ready ? t.active : "—"} active
           </span>
-          <span>
-            <CircleCheck size={14} /> {ready ? t.redeemed : "—"} redeemed
-          </span>
+          <span>{ready ? t.redeemed : "—"} redeemed</span>
         </div>
       </div>
-      <div className="hardware" aria-hidden="true">
-        <div className="board">
-          <div className="bus" />
-          <div className="chip">
-            <i />
-            <span>CP</span>
-            <i />
-          </div>
-          <div className="bank" />
-          <div className="bank second" />
+      <div className="capacity-plot">
+        <div className="plot-title">
+          <h3>Capacity by accelerator</h3>
+          <span>GPU-hours</span>
         </div>
+        {ready && models.length ? (
+          <ul>
+            {models.map(([model, value]) => (
+              <li key={model}>
+                <span>{model}</span>
+                <div className="meter">
+                  <i style={{ width: (100 * value) / t.hours + "%" }} />
+                </div>
+                <b>{number(value)}</b>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>
+            {ready
+              ? "No active capacity in this view."
+              : "Reading hardware allocations…"}
+          </p>
+        )}
       </div>
     </section>
   );
