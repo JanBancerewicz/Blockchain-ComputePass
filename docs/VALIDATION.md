@@ -9,13 +9,13 @@
 | npm ci, compile, typecheck, lint, build | PASS | Clean install, successful Solidity compilation and ABI comparison, web type checks, ESLint and static production bundle |
 | Contract and deployment tests | PASS | 23 tests, including access control, nonexistent IDs, immutable redemption, stale versions, ABI parity and repeatable seeding |
 | Client and authorization tests | PASS | 14 tests, including pre-deployment participant checks, cross-provider block and balance comparison, a contradictory finalized hash, a silent RPC timeout, failover, wrong network, development-account restrictions and separately signed competing transfers |
-| Frontend component tests | PASS | 5 tests covering capacity, filtering, sorting, status and redemption receipts |
+| Frontend component tests | PASS | 6 tests covering capacity, filtering, sorting, status, redemption receipts and allocation table fields |
 | Isolated local integration and acceptance | PASS | All 14 development scenarios completed on a fresh Hardhat chain. Individual results are recorded below |
-| Playwright, native | PASS | 4 scenarios passed with a managed native chain and Vite server |
-| Playwright, Docker | PASS | Same 4 scenarios passed against the Compose stack with a deployed contract |
+| Playwright, native | PASS | 5 scenarios passed against a native local chain and Vite server, including live issuance preview and named recipient selection |
+| Playwright, Docker | PASS | Same 5 scenarios passed against the Compose stack with a deployed contract |
 | Docker startup | PASS | Chain and web health checks passed. The one-shot initializer exited 0 after deployment and seeding |
 | Presentation CLI rehearsal | PASS | A disposable encrypted wallet authorized single and competing transfers. Submitted unsigned, signed, duplicate and conflicting candidates. Independent comparison succeeded. A non-owner signed a reverted transaction with a mined rejection receipt |
-| Visual and responsive review | PASS | Opened the live console at 1440, 900 and 390 CSS pixels. Captured real screenshots, checked horizontal overflow and exercised mobile navigation. The README shows the seeded desktop registry |
+| Visual and responsive review | PASS | Inspected overview, inventory, details, issuance, history, diagnostics, About, wallets and confirmation dialogs at widths of 1440, 1280, 768 and 390 CSS pixels. No horizontal overflow or unexpected console errors appeared in the final view sweep. Delayed and failed manifest requests exercised loading and recovery. Paused mining on a disposable chain verified pending feedback before block inclusion. The README shows the seeded desktop registry |
 | Real MetaMask extension on local Hardhat | PASS | Chromium loaded the official MetaMask 12.20.1 release in a disposable profile. The console rejected chain 1, connected on chain 31337 and reported a user-canceled signature. The secondary RPC still showed ACTIVE at version 1. After approval, both local transports returned REDEEMED at version 2 with the same owner. |
 | Sepolia RPC connectivity | PASS | PublicNode and Tenderly both returned chain ID 11155111 and finalized block 12253198 with hash `0xc603308a9567e49c0f62564117b43bd7e36ccbefa6c148758891176449c522de`. This was a network read without a deployed ComputePass contract. |
 | User-controlled Sepolia sessions | BLOCKED | Independently controlled funded test wallets and a public registry deployment are still required. |
