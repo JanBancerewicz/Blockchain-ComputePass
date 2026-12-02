@@ -1,0 +1,19 @@
+{
+  "name": "@computepass/contracts",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "compile": "hardhat compile && node scripts/export-abi.cjs",
+    "test": "hardhat test",
+    "node": "hardhat node --hostname 127.0.0.1",
+    "deploy:local": "hardhat run scripts/deploy.cjs --network localhost",
+    "deploy:sepolia": "hardhat run scripts/deploy.cjs --network sepolia",
+    "seed": "hardhat run scripts/seed.cjs --network localhost"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-ethers": "3.1.2",
+    "ethers": "6.15.0",
+    "hardhat": "2.28.6",
+    "solc": "0.8.28"
+  }
+}

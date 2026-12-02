@@ -1,0 +1,49 @@
+{
+  "name": "computepass",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.12 <25"
+  },
+  "scripts": {
+    "dev": "node scripts/local.mjs",
+    "dev:web": "npm run dev -w @computepass/web --",
+    "compile": "npm run compile -w @computepass/contracts",
+    "build": "npm run compile && npm run build -w @computepass/web",
+    "lint": "eslint .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test:contracts && npm run test:client && npm run test:web",
+    "test:contracts": "npm test -w @computepass/contracts",
+    "test:client": "npm test -w @computepass/client",
+    "test:web": "npm test -w @computepass/web",
+    "test:e2e": "playwright test",
+    "deploy:local": "npm run deploy:local -w @computepass/contracts",
+    "deploy:sepolia": "npm run deploy:sepolia -w @computepass/contracts",
+    "seed": "npm run seed -w @computepass/contracts",
+    "test:integration": "node scripts/local.mjs --acceptance",
+    "test:acceptance": "npm run acceptance -w @computepass/client",
+    "verify:asset": "node packages/client/bin/verify.js",
+    "check:sepolia": "node packages/client/bin/check-sepolia.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@playwright/test": "1.65.2",
+    "eslint": "9.39.5",
+    "globals": "17.15.0",
+    "typescript-eslint": "8.74.0"
+  },
+  "overrides": {
+    "ethers": {
+      "ws": "8.23.1"
+    },
+    "adm-zip": "0.6.1",
+    "tmp": "0.2.7",
+    "serialize-javascript": "7.1.4",
+    "undici": "6.29.1"
+  }
+}

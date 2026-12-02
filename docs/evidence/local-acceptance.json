@@ -1,0 +1,270 @@
+{
+  "network": "Local Hardhat",
+  "chainId": 31337,
+  "scope": "One disposable node, two RPC transports. This record supplies local evidence only.",
+  "tests": [
+    {
+      "test": "T1",
+      "result": "LOCAL PASS",
+      "hash": "0x1a16360b84098ed4e7df5d375ee33b18e5c26094c0e5b6639b6dca4ebda58e7d",
+      "blockNumber": 13,
+      "blockHash": "0xbda9ff4f69fa6ed9de1107273fc90202637bd516664e53e029c9d783b79f7a56",
+      "uuid": "c95de478-358f-4cbd-be03-02f7a4f9cb59",
+      "owner": "0x4bC2a51D82A37dD99383B3C7434c47F87Ec64e88",
+      "status": "ACTIVE",
+      "version": 1
+    },
+    {
+      "test": "T2",
+      "result": "LOCAL PASS",
+      "uuid": "c95de478-358f-4cbd-be03-02f7a4f9cb59",
+      "owner": "0x4bC2a51D82A37dD99383B3C7434c47F87Ec64e88",
+      "status": "ACTIVE",
+      "version": 1
+    },
+    {
+      "test": "T3",
+      "result": "LOCAL PASS",
+      "hash": "0xf27abe7610c4bb5b2de96c29fabd8ae12394b3287bce4b0d5e678fa4690b1303",
+      "blockNumber": 14,
+      "blockHash": "0x5177d1ee2567f625aa76b43ae63a11f1525b3d213e2db8f550b1b2b6348a2e3e",
+      "uuid": "c95de478-358f-4cbd-be03-02f7a4f9cb59",
+      "owner": "0x09d3F2d5574e9b0868067E0123Fa94426f748C9C",
+      "status": "ACTIVE",
+      "version": 2
+    },
+    {
+      "test": "T4",
+      "result": "LOCAL PASS",
+      "rejection": "OwnerOnly",
+      "uuid": "c95de478-358f-4cbd-be03-02f7a4f9cb59",
+      "owner": "0x09d3F2d5574e9b0868067E0123Fa94426f748C9C",
+      "status": "ACTIVE",
+      "version": 2
+    },
+    {
+      "test": "T5",
+      "result": "LOCAL PASS",
+      "hash": "0xdac07ba2283e9edba5827cb47d4070f5b2c9b40e0e83a81cbaa78f80daea7f10",
+      "blockNumber": 15,
+      "blockHash": "0x37aa56f2fc6d85b924659e99241940b84a63f97bd73a60e5520d6c0421599ab6",
+      "uuid": "c95de478-358f-4cbd-be03-02f7a4f9cb59",
+      "owner": "0x09d3F2d5574e9b0868067E0123Fa94426f748C9C",
+      "status": "REDEEMED",
+      "version": 3
+    },
+    {
+      "test": "T6",
+      "result": "LOCAL PASS",
+      "rejections": [
+        "AlreadyRedeemed",
+        "AlreadyRedeemed"
+      ],
+      "uuid": "c95de478-358f-4cbd-be03-02f7a4f9cb59",
+      "owner": "0x09d3F2d5574e9b0868067E0123Fa94426f748C9C",
+      "status": "REDEEMED",
+      "version": 3
+    },
+    {
+      "test": "T7",
+      "result": "LOCAL PASS",
+      "unsigned": "REJECTED",
+      "wrongSigner": "REJECTED",
+      "signer": "0x4bC2a51D82A37dD99383B3C7434c47F87Ec64e88",
+      "nonce": 1,
+      "hash": "0x1c6661b4ef7f64140b17ccfede0933f5ef66ea0d39458d68b2887d633ef0f1d3",
+      "blockNumber": 18,
+      "uuid": "c5e5ccab-62e1-4e8b-bed9-ab4279289cab",
+      "owner": "0x09d3F2d5574e9b0868067E0123Fa94426f748C9C",
+      "status": "ACTIVE",
+      "version": 2
+    },
+    {
+      "test": "T8",
+      "result": "LOCAL PASS",
+      "duplicate": {
+        "hash": "0x1c6661b4ef7f64140b17ccfede0933f5ef66ea0d39458d68b2887d633ef0f1d3",
+        "outcome": "already known or nonce consumed"
+      },
+      "nonce": 1,
+      "canonicalBlock": "0xd776a1d10db2ae90f47d638fb36e654d5ffe467bb710066589ab1ac9fe6fb113",
+      "successfulTransfers": 1,
+      "uuid": "c5e5ccab-62e1-4e8b-bed9-ab4279289cab",
+      "owner": "0x09d3F2d5574e9b0868067E0123Fa94426f748C9C",
+      "status": "ACTIVE",
+      "version": 2
+    },
+    {
+      "test": "T9",
+      "result": "LOCAL PASS",
+      "history": [
+        {
+          "uuid": "bbf4f3c8-1016-4b72-abfe-cd9808d30384",
+          "operation": "ISSUE",
+          "from": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+          "to": "0x4bC2a51D82A37dD99383B3C7434c47F87Ec64e88",
+          "hash": "0x8b7c2f163efa77cb54c35f55c431c00a0a5cb027c0a978ba91842f36041a58a3",
+          "logIndex": 0,
+          "blockNumber": 19,
+          "timestamp": 1796167253,
+          "version": 1
+        },
+        {
+          "uuid": "bbf4f3c8-1016-4b72-abfe-cd9808d30384",
+          "operation": "TRANSFER",
+          "from": "0x4bC2a51D82A37dD99383B3C7434c47F87Ec64e88",
+          "to": "0x09d3F2d5574e9b0868067E0123Fa94426f748C9C",
+          "hash": "0x37da771c875a113362923e8cbf152179b1cbfd3879e2ebc64b575161a1188f57",
+          "logIndex": 0,
+          "blockNumber": 20,
+          "timestamp": 1796167254,
+          "version": 2
+        },
+        {
+          "uuid": "bbf4f3c8-1016-4b72-abfe-cd9808d30384",
+          "operation": "TRANSFER",
+          "from": "0x09d3F2d5574e9b0868067E0123Fa94426f748C9C",
+          "to": "0x651a6D7B7d9D5F2a571d1Bf49325E8672C346aeA",
+          "hash": "0xb59531ad2f46cc83a3b5c9e4a5ba8303618f5aa089b1d4beff713ada6ce880ee",
+          "logIndex": 0,
+          "blockNumber": 21,
+          "timestamp": 1796167255,
+          "version": 3
+        },
+        {
+          "uuid": "bbf4f3c8-1016-4b72-abfe-cd9808d30384",
+          "operation": "REDEEM",
+          "from": "0x651a6D7B7d9D5F2a571d1Bf49325E8672C346aeA",
+          "to": "0x651a6D7B7d9D5F2a571d1Bf49325E8672C346aeA",
+          "hash": "0xb9f0334a7adcf498565971530cc1c2b92ed2e01af00a7248b1c5ecfb147ad379",
+          "logIndex": 0,
+          "blockNumber": 22,
+          "timestamp": 1796167256,
+          "version": 4
+        }
+      ],
+      "uuid": "bbf4f3c8-1016-4b72-abfe-cd9808d30384",
+      "owner": "0x651a6D7B7d9D5F2a571d1Bf49325E8672C346aeA",
+      "status": "REDEEMED",
+      "version": 4
+    },
+    {
+      "test": "T10",
+      "result": "LOCAL PASS",
+      "source": "Secondary",
+      "chainId": 31337,
+      "registry": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+      "uuid": "bbf4f3c8-1016-4b72-abfe-cd9808d30384",
+      "owner": "0x651a6D7B7d9D5F2a571d1Bf49325E8672C346aeA",
+      "status": "REDEEMED",
+      "version": 4,
+      "blockNumber": 22,
+      "blockHash": "0xef3516e66b1ed19a5c38d98881315e0279c87d3cfd1f277359022d224ed97ddc"
+    },
+    {
+      "test": "T11",
+      "result": "LOCAL PASS",
+      "scope": "two local transports / one Hardhat node",
+      "chainId": 31337,
+      "registry": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+      "asset": {
+        "uuid": "5906f63f-fce9-41ff-9104-b3408fb014af",
+        "owner": "0x09d3F2d5574e9b0868067E0123Fa94426f748C9C",
+        "status": "ACTIVE",
+        "version": 2,
+        "createdAt": 1796167257,
+        "name": "Acceptance allocation",
+        "gpuModel": "NVIDIA A100",
+        "gpuCount": 1,
+        "durationMinutes": 240,
+        "cluster": "Test cluster",
+        "description": ""
+      },
+      "blockHash": "0xf366cfbbf5c0aa927e0e7e0ec2dc16b624478efa8e17047874903ae917be45a0",
+      "blockNumber": 24,
+      "sources": [
+        "Primary",
+        "Secondary"
+      ]
+    },
+    {
+      "test": "T12",
+      "result": "LOCAL PASS",
+      "outage": [
+        {
+          "label": "Primary",
+          "healthy": false,
+          "error": "The request could not be completed. Check the network and transaction history before retrying."
+        },
+        {
+          "label": "Secondary",
+          "healthy": true,
+          "chainId": 31337,
+          "blockNumber": 24
+        }
+      ],
+      "continued": {
+        "hash": "0xb4375bceaa2411c8bb1a911e84a8abee8097ca3c72a958b77b20cca1c1e59faf",
+        "blockNumber": 25,
+        "blockHash": "0xb116c8443e1933a2b7ea17a3e30159ba49245bc93e9bf5131b8c7629e83f0f27"
+      },
+      "restored": {
+        "source": "Primary",
+        "chainId": 31337,
+        "registry": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+        "uuid": "5906f63f-fce9-41ff-9104-b3408fb014af",
+        "owner": "0x651a6D7B7d9D5F2a571d1Bf49325E8672C346aeA",
+        "status": "ACTIVE",
+        "version": 3,
+        "blockNumber": 25,
+        "blockHash": "0xb116c8443e1933a2b7ea17a3e30159ba49245bc93e9bf5131b8c7629e83f0f27"
+      }
+    },
+    {
+      "test": "T13",
+      "result": "LOCAL PASS",
+      "uuid": "4b80077f-37d7-4b00-a914-89671441b7a4",
+      "nonce": 4,
+      "expectedVersion": 1,
+      "competing": [
+        {
+          "hash": "0x173101118daf3d45fea7c898faeebcce4ef7758ee03faaad78c553fff03243d5",
+          "outcome": "accepted"
+        },
+        {
+          "hash": "0xa258f1eaf2ad152dd5a570cde33cc5bbabe87c0649761739e4ead8ffc9f915bb",
+          "outcome": "already known or nonce consumed"
+        }
+      ],
+      "winner": "0x09d3F2d5574e9b0868067E0123Fa94426f748C9C",
+      "included": "0x173101118daf3d45fea7c898faeebcce4ef7758ee03faaad78c553fff03243d5",
+      "blockNumber": 27
+    },
+    {
+      "test": "T14",
+      "result": "LOCAL PASS",
+      "scope": "Hardhat finalized tag / one node; public finality requires Sepolia",
+      "chainId": 31337,
+      "registry": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+      "asset": {
+        "uuid": "4b80077f-37d7-4b00-a914-89671441b7a4",
+        "owner": "0x09d3F2d5574e9b0868067E0123Fa94426f748C9C",
+        "status": "ACTIVE",
+        "version": 2,
+        "createdAt": 1796167260,
+        "name": "Acceptance allocation",
+        "gpuModel": "NVIDIA A100",
+        "gpuCount": 1,
+        "durationMinutes": 240,
+        "cluster": "Test cluster",
+        "description": ""
+      },
+      "blockHash": "0xf01bb8a9ced74577b88504831df2975f1b109e6e3f87c7126733bf4b493536bc",
+      "blockNumber": 27,
+      "sources": [
+        "Primary",
+        "Secondary"
+      ]
+    }
+  ]
+}
