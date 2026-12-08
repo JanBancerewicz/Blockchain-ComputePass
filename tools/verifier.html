@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ComputePass independent verifier</title>
+<!--
+  Standalone verifier for R10 / T10. It shares no code with the ComputePass console:
+  it sends raw JSON-RPC requests (eth_call getAsset) to the RPC endpoints you enter
+  and decodes the ABI result by hand. Open this file directly from disk in a browser.
+-->
+<style>
+  :root { --ink:#192733; --muted:#586970; --rule:#d3d9d7; --ok:#15644e; --okbg:#e1f1e8; --bad:#983d34; --badbg:#f6e3e0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: #f5f6f2; }
+  main { max-width: 880px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p { color: var(--muted); margin: 0 0 18px; }
+  form, .card { background: #fff; border: 1px solid var(--rule); border-radius: 6px; padding: 16px; margin-bottom: 16px; }
+  label { display: block; font-weight: 600; font-size: 13px; margin-bottom: 12px; }
+  input { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; font: 13px ui-monospace, monospace; border: 1px solid var(--rule); border-radius: 4px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  button { font: 600 14px system-ui; padding: 9px 16px; border-radius: 4px; border: 1px solid #1b2b35; background: #1b2b35; color: #fff; cursor: pointer; }
+  .card h2 { font-size: 16px; margin: 0 0 10px; display: flex; gap: 10px; align-items: center; }
+  dl { display: grid; grid-template-columns: 170px 1fr; gap: 6px 12px; margin: 0; }
+  dt { color: var(--muted); font-size: 13px; }
+  dd { margin: 0; font: 13px ui-monospace, monospace; overflow-wrap: anywhere; }
+  .badge { font: 600 12px ui-monospace, monospace; padding: 2px 8px; border-radius: 4px; }
+  .ok { color: var(--ok); background: var(--okbg); }
+  .bad { color: var(--bad); background: var(--badbg); }
+  @media (max-width: 640px) { .grid, dl { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>ComputePass independent verifier</h1>
+  <p>Reads an allocation straight from the blockchain through raw JSON-RPC. No ComputePass console code is loaded.</p>
+  <form id="form">
+    <label>Allocation UUID<input id="uuid" required placeholder="e.g. 0031db8d-e447-49be-942b-a903ae5f9bcf"></label>
+    <label>Registry contract address<input id="registry" value="0x5FbDB2315678afecb367f032d93F642f64180aa3"></label>
+    <div class="grid">
+      <label>RPC source 1<input id="rpc1" value="http://127.0.0.1:8546"></label>
+      <label>RPC source 2 (optional)<input id="rpc2" value="http://127.0.0.1:8545"></label>
+    </div>
+    <button type="submit">Verify owner and status</button>
+  </form>
+  <div id="out"></div>
+</main>
+<script>
+const SELECTOR = "0x66b2c3cf"; // getAsset(bytes16)
+const UNKNOWN_ASSET = "UnknownAsset";
+async function rpc(url, method, params) {
+  const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+  const body = await res.json();
+  if (body.error) { const e = new Error(body.error.message || "RPC error"); e.data = body.error.data; throw e; }
+  return body.result;
+}
+const word = (hex, i) => hex.slice(2 + i * 64, 2 + (i + 1) * 64);
+const num = (hex, i) => Number(BigInt("0x" + word(hex, i)));
+function str(hex, startWord) {
+  const len = num(hex, startWord);
+  const bytes = hex.slice(2 + (startWord + 1) * 64, 2 + (startWord + 1) * 64 + len * 2);
+  return new TextDecoder().decode(Uint8Array.from(bytes.match(/../g) || [], (b) => parseInt(b, 16)));
+}
+function decode(hex) {
+  const t = num(hex, 0) / 32;                  // tuple start
+  const m = t + num(hex, t + 5) / 32;          // metadata start
+  return {
+    owner: "0x" + word(hex, t + 1).slice(24),
+    status: num(hex, t + 2) === 0 ? "ACTIVE" : "REDEEMED",
+    version: num(hex, t + 3),
+    name: str(hex, m + num(hex, m) / 32),
+    gpu: num(hex, m + 2) + " × " + str(hex, m + num(hex, m + 1) / 32),
+  };
+}
+async function read(url, registry, uuid) {
+  const chainId = Number(await rpc(url, "eth_chainId", []));
+  const block = await rpc(url, "eth_getBlockByNumber", ["latest", false]);
+  const data = SELECTOR + uuid.replaceAll("-", "").toLowerCase().padEnd(64, "0");
+  try {
+    const result = await rpc(url, "eth_call", [{ to: registry, data }, block.number]);
+    return { url, chainId, block: Number(block.number), hash: block.hash, request: data, ...decode(result) };
+  } catch (e) {
+    if (e.data && String(e.data).startsWith("0x")) return { url, chainId, block: Number(block.number), hash: block.hash, request: data, error: UNKNOWN_ASSET + " (the contract has no allocation with this UUID)" };
+    throw e;
+  }
+}
+function card(r) {
+  const rows = r.error
+    ? [["Result", r.error]]
+    : [["Owner", r.owner], ["Status", r.status], ["Version", r.version], ["Allocation", r.name + " · " + r.gpu]];
+  return `<div class="card"><h2>${r.url} <span class="badge ${r.error ? "bad" : "ok"}">${r.error ? "NOT FOUND" : "READ OK"}</span></h2><dl>` +
+    [...rows, ["Chain ID", r.chainId], ["Block", r.block], ["Block hash", r.hash], ["eth_call data", r.request]]
+      .map(([k, v]) => `<dt>${k}</dt><dd>${String(v).replace(/</g, "&lt;")}</dd>`).join("") + "</dl></div>";
+}
+document.getElementById("form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const out = document.getElementById("out");
+  const uuid = document.getElementById("uuid").value.trim();
+  const registry = document.getElementById("registry").value.trim();
+  if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(uuid)) { out.innerHTML = '<div class="card"><span class="badge bad">FAILED</span> Enter a valid UUID.</div>'; return; }
+  const urls = ["rpc1", "rpc2"].map((id) => document.getElementById(id).value.trim()).filter(Boolean);
+  out.innerHTML = '<div class="card">Reading…</div>';
+  const results = await Promise.all(urls.map((u) => read(u, registry, uuid).catch((e) => ({ url: u, error: "Unreachable: " + e.message }))));
+  let summary = "";
+  const ok = results.filter((r) => !r.error);
+  if (ok.length === 2) {
+    const agree = ok[0].owner === ok[1].owner && ok[0].status === ok[1].status && ok[0].version === ok[1].version;
+    summary = `<div class="card"><h2>Comparison <span class="badge ${agree ? "ok" : "bad"}">${agree ? "SOURCES AGREE" : "SOURCES DIFFER"}</span></h2></div>`;
+  }
+  out.innerHTML = summary + results.map(card).join("");
+});
+</script>
+</body>
+</html>
