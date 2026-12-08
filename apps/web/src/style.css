@@ -1319,3 +1319,124 @@ footer a {
   border: 1px solid var(--rule);
   border-radius: 8px;
 }
+
+/* Demonstration: outcomes, key custody, signed envelopes */
+.outcome {
+  border: 1px solid var(--rule);
+  border-left-width: 4px;
+  border-radius: 5px;
+  background: var(--paper);
+  padding: var(--s3) var(--s4);
+}
+.outcome.success {
+  border-left-color: var(--ok);
+}
+.outcome.rejected {
+  border-left-color: #b58127;
+}
+.outcome.failed {
+  border-left-color: var(--danger);
+}
+.outcome-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin-bottom: var(--s2);
+}
+.outcome-badge {
+  font: 600 12px var(--measure);
+  letter-spacing: 0.04em;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+.success .outcome-badge {
+  color: var(--ok);
+  background: var(--ok-bg);
+}
+.rejected .outcome-badge {
+  color: #7a5212;
+  background: #f6ebd2;
+}
+.failed .outcome-badge {
+  color: var(--danger);
+  background: #f6e3e0;
+}
+.outcome .data-list dd,
+.envelope .data-list dd,
+.key-custody .data-list dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.who {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.who code {
+  overflow-wrap: anywhere;
+}
+.key-custody {
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  padding: var(--s3) var(--s4);
+  background: var(--page);
+}
+.key-custody h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0 0 var(--s2);
+  font-size: 14px;
+}
+.keystore-form {
+  display: grid;
+  gap: var(--s3);
+}
+.keystore-form input[type="file"],
+.file-load input[type="file"] {
+  font-size: 13px;
+}
+.attempt-strip {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.attempt-strip span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.envelope {
+  display: grid;
+  gap: var(--s3);
+  border-top: 1px solid var(--rule);
+  padding-top: var(--s4);
+}
+.envelope h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.envelope .data-list + .data-list {
+  border-top: 1px dashed var(--rule);
+  padding-top: var(--s3);
+}
+.file-load {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--muted);
+  font-size: 13px;
+}
+.outage-note {
+  color: var(--danger);
+}
+.rpc-grid > div > button {
+  margin-top: var(--s2);
+  justify-self: start;
+}

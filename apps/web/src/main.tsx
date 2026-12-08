@@ -9,7 +9,9 @@ import {
   ChevronDown,
   CircleHelp,
   ExternalLink,
+  FlaskConical,
   History,
+  KeyRound,
   Layers3,
   LayoutDashboard,
   Menu,
@@ -18,7 +20,8 @@ import {
   Radio,
   Wallet,
 } from "lucide-react";
-import { Empty, Inventory, Summary, number, same } from "./allocations";
+import { DataList, Empty, Inventory, Summary, number, same } from "./allocations";
+import { Lab } from "./lab";
 import { About, Activity, Diagnostics, Ledger, Modal } from "./ledger";
 import {
   Confirmation,
@@ -40,6 +43,7 @@ const nav = [
   { path: "allocations", label: "My allocations", icon: Layers3 },
   { path: "issue", label: "Issue allocation", icon: Plus },
   { path: "activity", label: "Activity", icon: History },
+  { path: "lab", label: "Demonstration", icon: FlaskConical },
   { path: "network", label: "Network", icon: Network },
   { path: "about", label: "About", icon: CircleHelp },
 ];
@@ -65,13 +69,57 @@ const intros: Record<string, [string, string]> = {
     "Inspect connectivity and independently verify registry state.",
   ],
   about: ["About the project", "GPU resource allocation on Ethereum."],
+  lab: [
+    "Demonstration lab",
+    "Independent reads, offline signatures, replay and conflict tests on the live registry.",
+  ],
 };
 function getRoute() {
   return location.hash.slice(1).split("/");
 }
+function KeyCustody({ r }: { r: Registry }) {
+  const s = r.session;
+  if (!s) return null;
+  const k = r.keystores.find((x) => same(x.address, s.address));
+  const rows: [string, React.ReactNode][] =
+    s.holder === "keystore"
+      ? [
+          ["Private key held in", <code>{s.source}</code>],
+          ["Decrypted in", "This browser tab only (memory, never stored or sent)"],
+          ["Keystore protection", k ? k.kdf + " + " + k.cipher : "—"],
+          ["Server or registry copy", "None. The contract stores only the owner address."],
+        ]
+      : s.holder === "metamask"
+        ? [
+            ["Private key held in", "MetaMask on this device"],
+            ["Server or registry copy", "None. The contract stores only the owner address."],
+          ]
+        : [
+            ["Private key held in", "Local Hardhat node (development account)"],
+            ["Use", "Local testing only. Use a keystore or MetaMask for user-held keys."],
+          ];
+  return (
+    <div className="key-custody" aria-label="Key custody">
+      <h3>
+        <KeyRound size={16} /> Where this key is stored
+      </h3>
+      <DataList rows={rows} />
+    </div>
+  );
+}
 function WalletDialog({ r, close }: { r: Registry; close: () => void }) {
+  const [file, setFile] = useState<File>();
+  const [password, setPassword] = useState("");
   async function connect(name: string) {
     if (await r.connect(name)) close();
+  }
+  async function unlock(e: React.FormEvent) {
+    e.preventDefault();
+    if (file && (await r.unlock(file, password))) {
+      setPassword("");
+      setFile(undefined);
+      close();
+    }
   }
   return (
     <Modal title="Wallet" close={close} locked={r.busy}>
@@ -92,6 +140,59 @@ function WalletDialog({ r, close }: { r: Registry; close: () => void }) {
             </div>
           </div>
         )}
+        <KeyCustody r={r} />
+        <h3>User-held keystore</h3>
+        <p>
+          Open an encrypted Ethereum keystore file from this device. The key is
+          decrypted in this tab and signs locally.
+        </p>
+        <form className="keystore-form" onSubmit={(e) => void unlock(e)}>
+          <label>
+            Keystore file
+            <input
+              type="file"
+              accept=".json,application/json"
+              disabled={r.busy}
+              onChange={(e) => setFile(e.target.files?.[0])}
+            />
+          </label>
+          <label>
+            Keystore password
+            <input
+              type="password"
+              autoComplete="off"
+              value={password}
+              disabled={r.busy}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+          <button className="primary" type="submit" disabled={r.busy || !file}>
+            <KeyRound size={16} />
+            {r.busy ? "Decrypting…" : "Unlock keystore"}
+          </button>
+        </form>
+        {r.keystores.length > 0 && (
+          <div className="identity-grid">
+            {r.keystores.map((k) => (
+              <button
+                aria-label={k.name}
+                key={k.address}
+                disabled={r.busy}
+                onClick={() => {
+                  r.selectKeystore(k.address);
+                  close();
+                }}
+              >
+                <span className="avatar a1">{k.name[0]}</span>
+                <span>
+                  {k.name}
+                  <small>{k.file}</small>
+                </span>
+                {same(r.session?.address, k.address) && <Check size={16} />}
+              </button>
+            ))}
+          </div>
+        )}
         <button
           className="wallet-option"
           onClick={() => void connect("MetaMask")}
@@ -103,7 +204,7 @@ function WalletDialog({ r, close }: { r: Registry; close: () => void }) {
         {r.connection?.chainId === 31337 && (
           <>
             <h3>Local development wallets</h3>
-            <p>Choose a funded Hardhat account for this session.</p>
+            <p>Hardhat accounts whose keys are held by the local node.</p>
             <div className="identity-grid">
               {roles.map((name, i) => (
                 <button
@@ -220,7 +321,7 @@ function App() {
             </span>
           </a>
           <nav className="desk-nav" aria-label="Workspace">
-            {links(0, 6)}
+            {links(0, 7)}
           </nav>
           <div className="toolbar">
             <a href="#network" className="network-chip">
@@ -253,7 +354,7 @@ function App() {
             aria-label="Workspace"
             onClick={() => setMenu(false)}
           >
-            {links(0, 6)}
+            {links(0, 7)}
           </nav>
           <div className="menu-network">
             <i className="dot" />
@@ -360,6 +461,7 @@ function App() {
               </section>
             ))}
           {r.ready && section === "activity" && <Activity r={r} />}{" "}
+          {r.ready && section === "lab" && <Lab r={r} wallet={openWallet} />}
           {section === "network" && <Diagnostics r={r} />}{" "}
           {section === "about" && <About />}
           <footer>

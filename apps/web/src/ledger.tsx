@@ -18,6 +18,7 @@ import type { Asset, HistoryEntry, Verification } from "@computepass/client";
 import type { Registry } from "./registry";
 import { netName } from "./registry";
 import { DataList, Empty, date, short } from "./allocations";
+import { Who, useAccounts, type Account } from "./outcome";
 
 export function Modal({
   title,
@@ -103,12 +104,14 @@ export function Ledger({
   chainId,
   compact = false,
   ascending = false,
+  accounts = [],
 }: {
   events: HistoryEntry[];
   assets: Asset[];
   chainId?: number;
   compact?: boolean;
   ascending?: boolean;
+  accounts?: Account[];
 }) {
   const ordered = [...events].sort(
     (a, b) =>
@@ -144,9 +147,9 @@ export function Ledger({
                   <summary>Transaction evidence</summary>
                   <div className="event-proof">
                     <span>Sender</span>
-                    <Hash value={e.from} kind="address" chainId={chainId} />
+                    <Who accounts={accounts} address={e.from} />
                     <span>Recipient</span>
-                    <Hash value={e.to} kind="address" chainId={chainId} />
+                    <Who accounts={accounts} address={e.to} />
                     <span>Transaction</span>
                     <Hash value={e.hash} chainId={chainId} />
                     <span>Log index</span>
@@ -164,6 +167,7 @@ export function Ledger({
 }
 export function Activity({ r }: { r: Registry }) {
   const [filter, setFilter] = useState("");
+  const accounts = useAccounts(r);
   return (
     <section className="panel">
       <div className="panel-head">
@@ -187,6 +191,7 @@ export function Activity({ r }: { r: Registry }) {
       <Ledger
         events={r.data.events.filter((e) => !filter || e.uuid === filter)}
         assets={r.data.assets}
+        accounts={accounts}
         chainId={r.connection?.chainId}
       />
     </section>
@@ -194,18 +199,20 @@ export function Activity({ r }: { r: Registry }) {
 }
 export function Diagnostics({ r }: { r: Registry }) {
   const [id, choose] = useState(""),
+    [minBlock, setMinBlock] = useState(""),
     [result, setResult] = useState<Verification>(),
     [error, fail] = useState(""),
     [busy, checking] = useState(false);
   const c = r.connection,
     health = r.data.health;
+  const accounts = useAccounts(r);
   async function verify() {
     if (!c || !id) return;
     checking(true);
     fail("");
     setResult(undefined);
     try {
-      setResult(await c.client.verify(id));
+      setResult(await c.client.verify(id, Number(minBlock) || 0));
     } catch (e) {
       fail(errorMessage(e));
     } finally {
@@ -279,6 +286,19 @@ export function Diagnostics({ r }: { r: Registry }) {
               </div>
               <small>Latest observed block</small>
               <code>{health[i]?.blockNumber ?? "—"}</code>
+              <small>{c?.endpoints[i]}</small>
+              <button
+                aria-label={(r.outages[i] ? "Restore " : "Take offline ") + label}
+                onClick={() => void r.setOutage(i, !r.outages[i])}
+              >
+                {r.outages[i] ? "Restore " + label : "Take " + label + " offline"}
+              </button>
+              {r.outages[i] && (
+                <small className="outage-note">
+                  Simulated outage: the console now sends {label} requests to an
+                  unreachable address.
+                </small>
+              )}
             </div>
           ))}
         </div>
@@ -301,27 +321,44 @@ export function Diagnostics({ r }: { r: Registry }) {
         <div className="form-body">
           <p>
             Compare the owner, status and allocation metadata returned by both
-            RPC endpoints at one common block.
+            RPC endpoints at their common finalized block. Enter the inclusion
+            block to require finality at or after it.
           </p>
-          <label>
-            Allocation
-            <select
-              value={id}
-              disabled={busy}
-              onChange={(e) => {
-                choose(e.target.value);
-                setResult(undefined);
-                fail("");
-              }}
-            >
-              <option value="">Choose an allocation</option>
-              {r.data.assets.map((a) => (
-                <option key={a.uuid} value={a.uuid}>
-                  {a.name} · {short(a.uuid)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="form-grid">
+            <label>
+              Allocation UUID
+              <input
+                className="mono"
+                list="verify-uuids"
+                value={id}
+                disabled={busy}
+                placeholder="Paste a UUID"
+                onChange={(e) => {
+                  choose(e.target.value.trim());
+                  setResult(undefined);
+                  fail("");
+                }}
+              />
+              <datalist id="verify-uuids">
+                {r.data.assets.map((a) => (
+                  <option key={a.uuid} value={a.uuid}>
+                    {a.name} · {short(a.uuid)}
+                  </option>
+                ))}
+              </datalist>
+            </label>
+            <label>
+              At or after block (inclusion height)
+              <input
+                type="number"
+                min="0"
+                value={minBlock}
+                disabled={busy}
+                placeholder="Optional"
+                onChange={(e) => setMinBlock(e.target.value)}
+              />
+            </label>
+          </div>
           <button
             className="primary"
             disabled={!id || busy}
@@ -351,8 +388,9 @@ export function Diagnostics({ r }: { r: Registry }) {
                       chainId={c?.chainId}
                     />,
                   ],
-                  ["Owner", <code>{result.asset.owner}</code>],
+                  ["Owner", <Who accounts={accounts} address={result.asset.owner} />],
                   ["Status", result.asset.status],
+                  ["Version", result.asset.version],
                   ["Sources", result.sources.join(", ")],
                 ]}
               />

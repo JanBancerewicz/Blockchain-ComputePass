@@ -10,12 +10,18 @@ import {
   Clock,
   Info,
   Plus,
+  ShieldX,
   TicketCheck,
   Wallet,
 } from "lucide-react";
 import { getAddress, ZeroAddress } from "ethers";
 import { errorMessage } from "@computepass/client";
-import type { Asset, Metadata, TransactionState } from "@computepass/client";
+import type {
+  Asset,
+  Metadata,
+  Rejection,
+  TransactionState,
+} from "@computepass/client";
 import {
   DataList,
   Empty,
@@ -27,7 +33,23 @@ import {
   same,
 } from "./allocations";
 import { Hash, Ledger, Modal } from "./ledger";
-import { netName, roles, type Registry } from "./registry";
+import {
+  Outcome,
+  RejectionView,
+  Who,
+  stateText,
+  useAccounts,
+} from "./outcome";
+export {
+  Outcome,
+  RejectionView,
+  Who,
+  stateText,
+  nameOf,
+  useAccounts,
+} from "./outcome";
+export type { Account } from "./outcome";
+import { netName, type Registry } from "./registry";
 
 type Draft =
   | { kind: "issue"; uuid: string; recipient: string; metadata: Metadata }
@@ -40,52 +62,29 @@ export function validAddress(value: string) {
     return false;
   }
 }
-function RecipientField({
+export function RecipientField({
   r,
   value,
   change,
   disabled = false,
+  label = "Recipient wallet",
+  name = "recipient",
 }: {
   r: Registry;
   value: string;
   change: (address: string) => void;
   disabled?: boolean;
+  label?: string;
+  name?: string;
 }) {
-  const [accounts, setAccounts] = useState<{ name: string; address: string }[]>(
-    [],
-  );
-  const connection = r.connection;
-  useEffect(() => {
-    let current = true;
-    if (connection?.chainId === 31337) {
-      Promise.all(
-        roles
-          .slice(1)
-          .map(async (name, i) => ({
-            name,
-            address: await (
-              await connection.client.localWallet(i + 1)
-            ).getAddress(),
-          })),
-      )
-        .then((list) => {
-          if (current) setAccounts(list);
-        })
-        .catch(() => {
-          if (current) setAccounts([]);
-        });
-    }
-    return () => {
-      current = false;
-    };
-  }, [connection]);
+  const accounts = useAccounts(r).filter((a) => a.name !== "Issuer");
   return (
     <div>
       <label>
-        Recipient wallet
+        {label}
         <input
           className="mono"
-          name="recipient"
+          name={name}
           required
           placeholder="0x…"
           value={value}
@@ -93,13 +92,13 @@ function RecipientField({
           onChange={(event) => change(event.target.value)}
         />
       </label>
-      {connection?.chainId === 31337 && accounts.length > 0 && (
+      {accounts.length > 0 && (
         <div className="local-recipients">
-          <span>Local accounts</span>
+          <span>Known accounts</span>
           {accounts.map((account) => (
             <button
               type="button"
-              key={account.address}
+              key={account.address + account.name}
               disabled={disabled}
               aria-label={"Use " + account.name}
               onClick={() => change(account.address)}
@@ -323,6 +322,8 @@ export function Details({
 }) {
   const owner = same(r.session?.address, a.owner),
     permitted = owner && a.status === "ACTIVE" && r.ready;
+  const [attempt, setAttempt] = useState<"transfer" | "redeem">();
+  const accounts = useAccounts(r);
   return (
     <div className="detail-layout">
       <a href="#allocations" className="text-link">
@@ -358,14 +359,11 @@ export function Details({
             ["Unique identifier", <code>{a.uuid}</code>],
             [
               "Current owner",
-              <Hash
-                kind="address"
-                value={a.owner}
-                chainId={r.connection?.chainId}
-              />,
+              <Who accounts={accounts} address={a.owner} />,
             ],
             ["Cluster", a.cluster],
             ["Created", date(a.createdAt)],
+            ["Status", a.status],
             ["State version", a.version],
             ["Description", a.description || "No description provided"],
           ]}
@@ -385,13 +383,38 @@ export function Details({
             </button>
           </div>
         ) : (
-          <p className="panel-note">
-            {a.status === "REDEEMED"
-              ? "Redemption is permanent. This allocation is closed."
-              : "Only the current owner can transfer or redeem this allocation."}
-          </p>
+          <>
+            <p className="panel-note">
+              {a.status === "REDEEMED"
+                ? "Redemption is permanent. This allocation is closed."
+                : "Only the current owner can transfer or redeem this allocation."}
+            </p>
+            {r.session && r.ready && (
+              <div className="action-strip attempt-strip">
+                <span>
+                  Test the rule as <strong>{r.session.name}</strong>:
+                </span>
+                <button onClick={() => setAttempt("transfer")}>
+                  <ShieldX size={16} />
+                  Attempt transfer
+                </button>
+                <button onClick={() => setAttempt("redeem")}>
+                  <ShieldX size={16} />
+                  Attempt redemption
+                </button>
+              </div>
+            )}
+          </>
         )}
       </section>
+      {attempt && (
+        <AttemptDialog
+          r={r}
+          asset={a}
+          operation={attempt}
+          close={() => setAttempt(undefined)}
+        />
+      )}
       <Receipt asset={a} />
       <section className="panel">
         <div className="panel-head">
@@ -404,6 +427,7 @@ export function Details({
         <Ledger
           events={r.data.events.filter((e) => e.uuid === a.uuid)}
           assets={[a]}
+          accounts={accounts}
           chainId={r.connection?.chainId}
           ascending
         />
@@ -429,7 +453,8 @@ export function useOperations(r: Registry) {
     connection &&
     "computepass.transaction." + connection.chainId + "." + connection.address;
   useEffect(() => {
-    if (!storageKey) return;
+    if (!storageKey || !connection) return;
+    let current = true;
     try {
       const last = JSON.parse(sessionStorage.getItem(storageKey) || "null");
       if (
@@ -437,11 +462,23 @@ export function useOperations(r: Registry) {
         /^0x[\da-f]{64}$/i.test(last.hash) &&
         typeof last.uuid === "string"
       )
-        track(last);
+        // Restore only a transaction this chain still knows; a restarted local chain forgets it.
+        void connection.client
+          .transaction(last.hash)
+          .then((state) => {
+            if (!current) return;
+            if (state.status === "pending" && last.status !== "pending")
+              sessionStorage.removeItem(storageKey);
+            else track({ ...last, ...state });
+          })
+          .catch(() => undefined);
     } catch {
       /* Session storage may be unavailable in private browsing. */
     }
-  }, [storageKey]);
+    return () => {
+      current = false;
+    };
+  }, [storageKey, connection]);
   useEffect(() => {
     setDraft(undefined);
     fail("");
@@ -695,5 +732,96 @@ export function TxNotice({
         </a>
       )}
     </div>
+  );
+}
+function AttemptDialog({
+  r,
+  asset,
+  operation,
+  close,
+}: {
+  r: Registry;
+  asset: Asset;
+  operation: "transfer" | "redeem";
+  close: () => void;
+}) {
+  const accounts = useAccounts(r);
+  const [recipient, to] = useState(r.session?.address ?? "");
+  const [result, setResult] = useState<Rejection>();
+  const [error, fail] = useState("");
+  const [busy, working] = useState(false);
+  async function run(e: React.FormEvent) {
+    e.preventDefault();
+    if (!r.session || !r.connection) return;
+    if (operation === "transfer" && !validAddress(recipient)) {
+      fail("Enter a valid recipient wallet address.");
+      return;
+    }
+    working(true);
+    fail("");
+    try {
+      setResult(
+        await r.connection.client.attempt(
+          r.session.signer,
+          operation,
+          asset.uuid,
+          operation === "transfer" ? recipient.trim() : undefined,
+        ),
+      );
+      await r.refresh();
+    } catch (err) {
+      fail(errorMessage(err));
+    } finally {
+      working(false);
+    }
+  }
+  return (
+    <Modal
+      title={operation === "transfer" ? "Attempt transfer" : "Attempt redemption"}
+      close={close}
+      locked={busy}
+    >
+      <form onSubmit={(e) => void run(e)}>
+        <div className="dialog-body">
+          <h3>{asset.name}</h3>
+          <p>
+            Sends a real, signed transaction from{" "}
+            <strong>{r.session?.name}</strong>. The contract checks the owner
+            and status on chain and must refuse it. Nothing in the console
+            blocks the request.
+          </p>
+          <DataList
+            rows={[
+              ["Allocation", <code>{asset.uuid}</code>],
+              ["Current owner", <Who accounts={accounts} address={asset.owner} />],
+              ["Current state", stateText(asset)],
+              ["Signer", <Who accounts={accounts} address={r.session?.address ?? ""} />],
+            ]}
+          />
+          {operation === "transfer" && !result && (
+            <RecipientField r={r} value={recipient} change={to} disabled={busy} />
+          )}
+          {result && <RejectionView result={result} accounts={accounts} />}
+          {error && (
+            <Outcome
+              status="FAILED"
+              title="The attempt could not be completed"
+              rows={[["Details", error]]}
+            />
+          )}
+        </div>
+        <div className="dialog-footer">
+          <button type="button" onClick={close} disabled={busy}>
+            Close
+          </button>
+          {!result && (
+            <button className="primary" type="submit" disabled={busy}>
+              <ShieldX size={16} />
+              {busy ? "Submitting…" : "Submit attempt"}
+            </button>
+          )}
+        </div>
+      </form>
+    </Modal>
   );
 }

@@ -2,6 +2,7 @@ import {
   BrowserProvider,
   Contract,
   Interface,
+  Transaction,
   formatEther,
   getAddress,
   toQuantity,
@@ -15,6 +16,14 @@ import {
 import abi from "../../contracts/abi/ComputePass.json" with { type: "json" };
 
 import developmentAddresses from "./development-addresses.json" with { type: "json" };
+import { negativeCall } from "./envelope.js";
+export {
+  prepareTransfers,
+  inspectEnvelope,
+  protocolRejection,
+  submitExact,
+  negativeCall,
+} from "./envelope.js";
 
 export function assertSigningAccount(chainId, address) {
   if (
@@ -23,6 +32,9 @@ export function assertSigningAccount(chainId, address) {
   )
     throw new Error("A Hardhat development account cannot sign on Sepolia.");
 }
+
+// A signer whose private key is held in this process (keystore or generated wallet).
+const holdsKey = (signer) => Boolean(signer?.signingKey);
 
 export const registryInterface = new Interface(abi);
 export const isLoopback = (host) =>
@@ -110,6 +122,28 @@ export class RegistryClient {
     this.deploymentBlock = deploymentBlock;
     this.localAccounts = new WeakMap();
     this.endpoints = connectEndpoints(rpcUrls, chainId, timeoutMs);
+    this.timeoutMs = timeoutMs;
+    this.healthyProviders = this.endpoints.map((e) => e.provider);
+    this.outages = this.endpoints.map(() => false);
+  }
+  // Demonstration of a transport outage: the endpoint is pointed at an unreachable loopback port.
+  setOutage(index, down) {
+    const endpoint = this.endpoints[index];
+    if (!endpoint) throw new Error("Unknown RPC endpoint.");
+    this.outages[index] = Boolean(down);
+    endpoint.provider = down
+      ? connectEndpoints(["http://127.0.0.1:1"], this.chainId, this.timeoutMs)[0]
+          .provider
+      : this.healthyProviders[index];
+  }
+  outage(index) {
+    return Boolean(this.outages[index]);
+  }
+  isLocal() {
+    return (
+      this.chainId === 31337 &&
+      this.endpoints.every((e) => isLoopback(new URL(e.url).hostname))
+    );
   }
   async check(endpoint) {
     return checkEndpoint(endpoint, this.chainId);
@@ -253,6 +287,112 @@ export class RegistryClient {
     );
     return { asset, ...proof };
   }
+  // Reads one allocation from one named source only, independent of the console's cached state.
+  async readFrom(index, uuid) {
+    const endpoint = this.endpoints[index];
+    if (!endpoint) throw new Error("Unknown RPC endpoint.");
+    const provider = await this.check(endpoint);
+    const head = await provider.send("eth_getBlockByNumber", ["latest", false]);
+    const blockNumber = Number(head.number);
+    const asset = mapAsset(
+      await this.contract(provider).getAsset(encodeUuid(uuid), {
+        blockTag: blockNumber,
+      }),
+    );
+    return {
+      source: endpoint.label,
+      url: endpoint.url,
+      chainId: this.chainId,
+      registry: this.address,
+      asset,
+      blockNumber,
+      blockHash: head.hash,
+    };
+  }
+  // Submits an operation the contract must refuse, so the refusal is recorded on chain as a failed receipt.
+  async attempt(signer, operation, uuid, recipient) {
+    const before = await this.asset(uuid);
+    const data = negativeCall(
+      operation,
+      uuid,
+      before.version,
+      recipient ?? before.owner,
+    );
+    const local = this.localAccounts.get(signer);
+    const active =
+      holdsKey(signer)
+        ? signer.connect(await this.read(async (p) => p))
+        : local
+          ? await this.read((p) => p.getSigner(local))
+          : signer;
+    if (!active?.provider) throw new Error("Connect a wallet.");
+    requireChain(await active.provider.send("eth_chainId", []), this.chainId);
+    const from = await active.getAddress();
+    assertSigningAccount(this.chainId, from);
+    let reason;
+    try {
+      await active.provider.call({ to: this.address, data, from });
+    } catch (error) {
+      const raw = error?.data ?? error?.info?.error?.data;
+      try {
+        reason = registryInterface.parseError(raw)?.name;
+      } catch {
+        reason = undefined;
+      }
+      if (!reason) throw error;
+    }
+    if (!reason)
+      throw new Error(
+        "This wallet is authorized for the operation, so it would succeed. Use the normal action instead.",
+      );
+    const request = { to: this.address, data, gasLimit: 150000, chainId: this.chainId };
+    let hash, receipt, signed;
+    if (holdsKey(active)) {
+      signed = await active.signTransaction(
+        await active.populateTransaction(request),
+      );
+      hash = Transaction.from(signed).hash;
+    }
+    try {
+      if (signed) await active.provider.broadcastTransaction(signed);
+      else hash = (await active.sendTransaction(request)).hash;
+    } catch (error) {
+      // A node may mine the reverting transaction and report the revert at submission.
+      receipt = error?.receipt;
+      if (!hash && !receipt) {
+        const after = await this.asset(uuid);
+        return { status: "REJECTED", reason, signer: from, operation, uuid, before, after, onChain: false };
+      }
+    }
+    for (let i = 0; !receipt && i < 90; i++) {
+      receipt = await this.read((p) => p.getTransactionReceipt(hash));
+      if (!receipt) await new Promise((r) => setTimeout(r, 2000));
+    }
+    if (!receipt) throw new Error("The rejected attempt has not been included yet. Check transaction " + hash + ".");
+    if (receipt.status !== 0) throw new Error("The operation unexpectedly succeeded.");
+    const after = await this.asset(uuid);
+    return {
+      status: "REJECTED",
+      reason,
+      signer: from,
+      operation,
+      uuid,
+      hash: receipt.hash ?? hash,
+      blockNumber: receipt.blockNumber,
+      before,
+      after,
+      onChain: true,
+    };
+  }
+  // Local development only: gives a browser-held keystore account test ETH for gas.
+  async fundLocal(account, ether = "10") {
+    if (!this.isLocal())
+      throw new Error("Test funding is only available on the local development chain.");
+    const wei = BigInt(Math.round(Number(ether) * 1e6)) * 10n ** 12n;
+    return this.read((p) =>
+      p.send("hardhat_setBalance", [getAddress(account), toQuantity(wei)]),
+    );
+  }
   async localWallet(index) {
     if (
       this.chainId !== 31337 ||
@@ -279,7 +419,12 @@ export class RegistryClient {
   }
   async write(signer, method, args) {
     const local = this.localAccounts.get(signer);
-    const active = local ? await this.read((p) => p.getSigner(local)) : signer;
+    const active =
+      holdsKey(signer)
+        ? signer.connect(await this.read(async (p) => p))
+        : local
+          ? await this.read((p) => p.getSigner(local))
+          : signer;
     if (!active?.provider) throw new Error("Connect a wallet.");
     requireChain(await active.provider.send("eth_chainId", []), this.chainId);
     assertSigningAccount(this.chainId, await active.getAddress());

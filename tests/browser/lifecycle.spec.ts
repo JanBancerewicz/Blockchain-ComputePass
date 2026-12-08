@@ -70,7 +70,7 @@ test("issuer, Alice and Bob complete one on-chain allocation lifecycle", async (
   await expect(
     page.getByRole("heading", { name: "Network & verification" }),
   ).toBeVisible();
-  await page.getByRole("combobox").selectOption(uuid);
+  await page.getByLabel("Allocation UUID").fill(uuid);
   await page.getByRole("button", { name: "Verify allocation" }).click();
   await expect(
     page.getByRole("heading", { name: "Sources agree" }),

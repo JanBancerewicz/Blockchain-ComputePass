@@ -27,6 +27,18 @@ The evidence sheet should identify network, contract, UUID, signer, intended rec
 | T13 | Issue A5 to Alice. Alice prepares one conflicting pair for Bob and Charlie before submitting either. Send to both operators with the conflict command. | Both candidates share a nonce and version. Exactly one successful receipt and one transfer event determine one owner, Bob or Charlie. Record both hashes. |
 | T14 | Reuse A5, the two operators and T13's inclusion height. Run finality verification. | Both sources return the same canonical hash and owner at a common finalized height at least as high as inclusion. No party manually selects a winner. |
 
+## Console-only presentation
+
+Every scenario can be shown in the web console without a terminal.
+
+- **User-held keys.** In **Wallet**, open each participant's encrypted JSON keystore and enter its password. The key is decrypted only in that browser tab. **Where this key is stored** shows the file, the protection and the absence of a server copy. On the local chain a newly opened keystore account receives test ETH for gas.
+- **Rejections (T4, T6, T7).** On an allocation page, a non-owner or the owner of a redeemed allocation can choose **Attempt transfer** or **Attempt redemption**. The console submits a real signed transaction with a fixed gas limit. The result shows the decoded contract error, the reverted receipt and the unchanged state before and after.
+- **Demonstration lab.** This page provides:
+  - **Independent ownership read** (T2, T10). It reads one source directly at its latest block.
+  - **Offline signature, replay and conflict** (T7, T8, T13). It signs in the tab and shows the signature and the recovered signer. From there you can submit the unsigned form, submit through Primary or Secondary, replay the same bytes, send a competing pair to both operators, and download or load the envelope.
+- **Network** (T11, T12, T14). **Take Primary offline** simulates a primary RPC outage until you restore it. **Independent verification** accepts a pasted UUID and an inclusion height.
+- **Standalone verifier** (T10). Close the console tab and open `tools/verifier.html` directly from disk. It shares no code with the console. It sends a raw `eth_call` to `getAsset` on one or two RPC sources, decodes the result itself and reports whether the sources agree.
+
 ## Commands during the public demonstration
 
 Run these in the repository root. Substitute recorded UUIDs, checksummed participant addresses and observed block numbers for shell variables. Each negative attempt and signing step runs on the named user's machine with their own keystore. The local acceptance runner performs equivalent negative checks with disposable test signers.

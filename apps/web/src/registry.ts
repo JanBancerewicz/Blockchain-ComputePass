@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RegistryClient, errorMessage } from "@computepass/client";
 import type { Asset, Health, HistoryEntry } from "@computepass/client";
-import type { Eip1193Provider, Signer } from "ethers";
+import { Wallet } from "ethers";
+import type { Eip1193Provider, HDNodeWallet, Signer } from "ethers";
 
 type Injected = Eip1193Provider & {
   on?(event: string, handler: () => void): void;
@@ -24,8 +25,29 @@ export type Connection = {
   chainId: number;
   address: string;
   deploymentBlock: number;
+  endpoints: string[];
 };
-export type Session = { signer: Signer; address: string; name: string };
+export type KeyHolder = "keystore" | "metamask" | "development";
+export type Session = {
+  signer: Signer;
+  address: string;
+  name: string;
+  holder: KeyHolder;
+  source?: string;
+};
+// A user-held key: decrypted from the user's keystore file inside this browser tab only.
+export type Keystore = {
+  name: string;
+  address: string;
+  file: string;
+  wallet: Wallet | HDNodeWallet;
+  kdf: string;
+  cipher: string;
+};
+export const keystoreName = (file: string) => {
+  const base = file.replace(/\.[^.]*$/, "").replace(/[-_.]?keystore$/i, "");
+  return (base.charAt(0).toUpperCase() + base.slice(1) || "Keystore") + " (keystore)";
+};
 export type Snapshot = {
   assets: Asset[];
   events: HistoryEntry[];
@@ -43,6 +65,8 @@ export function useRegistry() {
     [walletError, setWalletError] = useState("");
   const [busy, setBusy] = useState(false),
     [attempt, retry] = useState(0);
+  const [keystores, setKeystores] = useState<Keystore[]>([]);
+  const [outages, setOutages] = useState<boolean[]>([false, false]);
   const epoch = useRef(0),
     sessionId = useRef(0);
   useEffect(() => {
@@ -84,7 +108,7 @@ export function useRegistry() {
         };
         const client = new RegistryClient(config);
         if (!controller.signal.aborted) {
-          setConnection({ client, ...config });
+          setConnection({ client, ...config, endpoints: config.rpcUrls });
           setError("");
         }
       } catch (e) {
@@ -160,6 +184,79 @@ export function useRegistry() {
     return () =>
       events.forEach((event) => injected?.removeListener?.(event, changed));
   }, [session, disconnect]);
+  async function unlock(file: File, password: string) {
+    if (!connection) {
+      setWalletError("Connect the registry before unlocking a keystore.");
+      return false;
+    }
+    setBusy(true);
+    setWalletError("");
+    try {
+      const json = await file.text();
+      let parsed: { crypto?: { kdf?: string; cipher?: string }; Crypto?: { kdf?: string; cipher?: string } };
+      try {
+        parsed = JSON.parse(json);
+      } catch {
+        throw Error("Choose an Ethereum JSON keystore file.");
+      }
+      const crypto = parsed.crypto ?? parsed.Crypto ?? {};
+      let wallet: Wallet | HDNodeWallet;
+      try {
+        wallet = await Wallet.fromEncryptedJson(json, password);
+      } catch {
+        throw Error("The keystore could not be decrypted. Check the file and password.");
+      }
+      const entry: Keystore = {
+        name: keystoreName(file.name),
+        address: wallet.address,
+        file: file.name,
+        wallet,
+        kdf: crypto.kdf ?? "unknown",
+        cipher: crypto.cipher ?? "unknown",
+      };
+      if (connection.client.isLocal()) {
+        const funds = Number(await connection.client.balance(wallet.address));
+        if (funds < 1) await connection.client.fundLocal(wallet.address);
+      }
+      setKeystores((list) => [
+        ...list.filter((k) => k.address !== entry.address),
+        entry,
+      ]);
+      sessionId.current++;
+      setSession({
+        signer: wallet,
+        address: wallet.address,
+        name: entry.name,
+        holder: "keystore",
+        source: entry.file,
+      });
+      return true;
+    } catch (e) {
+      setWalletError(errorMessage(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  function selectKeystore(address: string) {
+    const entry = keystores.find((k) => k.address === address);
+    if (!entry) return;
+    sessionId.current++;
+    setWalletError("");
+    setSession({
+      signer: entry.wallet,
+      address: entry.address,
+      name: entry.name,
+      holder: "keystore",
+      source: entry.file,
+    });
+  }
+  async function setOutage(index: number, down: boolean) {
+    if (!connection) return;
+    connection.client.setOutage(index, down);
+    setOutages(connection.endpoints.map((_, i) => connection.client.outage(i)));
+    await refresh();
+  }
   async function connect(name: string) {
     if (!connection) {
       setWalletError("Connect the registry before choosing a signing wallet.");
@@ -179,7 +276,12 @@ export function useRegistry() {
           : await connection.client.localWallet(roles.indexOf(name));
       const address = await signer.getAddress();
       if (token !== sessionId.current) return false;
-      setSession({ signer, name, address });
+      setSession({
+        signer,
+        name,
+        address,
+        holder: name === "MetaMask" ? "metamask" : "development",
+      });
       return true;
     } catch (e) {
       if (token === sessionId.current) setWalletError(errorMessage(e));
@@ -221,6 +323,11 @@ export function useRegistry() {
     connect,
     disconnect,
     busy,
+    keystores,
+    unlock,
+    selectKeystore,
+    outages,
+    setOutage,
   };
 }
 export type Registry = ReturnType<typeof useRegistry>;
